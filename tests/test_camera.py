@@ -70,4 +70,10 @@ def test_app_mode_traits_and_the_messages_the_methods_send():
     app.start()
     app.take()
     app.stop()
-    assert [call.args[0] for call in app.send.call_args_list] == [{"do": "start"}, {"do": "take"}, {"do": "stop"}]
+    app.switch()
+    assert [call.args[0] for call in app.send.call_args_list] == [
+        {"do": "start"},
+        {"do": "take"},
+        {"do": "stop"},
+        {"do": "switch"},
+    ]
