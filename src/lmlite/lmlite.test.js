@@ -5,6 +5,13 @@ import './lmlite.js';
 beforeEach(() => { vi.stubGlobal('navigator', { gpu: { requestAdapter: async () => ({}) } }); });
 afterEach(() => { vi.unstubAllGlobals(); });
 
+// The copy of Transformers.js that is imported after a WebGPU run failed: the same mock, counted.
+const freshLoads = vi.hoisted(() => ({ count: 0 }));
+vi.mock('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2?fresh=1', async () => {
+  freshLoads.count += 1;
+  return await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
+});
+
 vi.mock('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2', () => {
   class PreTrainedTokenizer {
     constructor(json, config) { this.json = json; this.config = config; }
@@ -947,6 +954,28 @@ describe('BrowserRuntime task pipelines', () => {
     expect(pipeline).toHaveBeenCalledWith('translation', 'Xenova/opus-mt-en-fr',
       expect.objectContaining({ device: 'webgpu', dtype: 'fp32', local_files_only: true }));
     expect(llm.taskPipeline).toBe(taskPipeline);
+  });
+
+  it('imports a fresh Transformers.js after a WebGPU run fails, and only then, so a WASM load starts clean', async () => {
+    vi.resetModules();  // the count of failures lives in the module: start this test from zero
+    await import('./lmlite.js');
+    const Runtime = globalThis.lmLite.BrowserRuntime;
+    const { pipeline } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
+    pipeline.mockReset();
+    pipeline.mockResolvedValue(vi.fn());
+    const before = freshLoads.count;
+    const gpu = new Runtime({ task: 'translation', task_model: 'org/t', backend: 'webgpu' });
+    await gpu.init();
+
+    gpu.taskPipeline = vi.fn(async () => { throw new Error('a bad input'); });
+    await expect(gpu.runTask('hello', '{}')).rejects.toThrow('translation failed: a bad input');
+    await new Runtime({ task: 'translation', task_model: 'org/t', backend: 'wasm' }).init();
+    expect(freshLoads.count).toBe(before);  // a failure that is not WebGPU's changes nothing
+
+    gpu.taskPipeline = vi.fn(async () => { throw new Error('failed to call OrtRun(): Failed to create a WebGPU compute pipeline'); });
+    await expect(gpu.runTask('hello', '{}')).rejects.toThrow('translation failed');
+    await new Runtime({ task: 'translation', task_model: 'org/t', backend: 'wasm' }).init();
+    expect(freshLoads.count).toBe(before + 1);
   });
 
   it('rejects unsupported tasks and missing models before loading', async () => {
