@@ -16,7 +16,7 @@
 
 # lmLite
 
-Package version: `0.15.0`
+Package version: `0.15.1`
 
 **Browser machine learning from Python** — run language models, embeddings, vision, speech and bare ONNX models entirely in your browser, and reach the microphone and camera, from a Python kernel in JupyterLite (or headless, with onnxruntime).
 
