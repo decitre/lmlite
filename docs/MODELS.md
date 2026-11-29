@@ -191,6 +191,22 @@ Seconds to generate 32 greedy tokens in Chrome 156 on an Apple M-series Mac (WAS
 
 The WASM pattern is the same in other browsers. SmolLM2-135M on WASM takes 4.9 / 1.0 / 0.69 / 0.61 s in Safari 26.6 and 4.6 / 1.2 / 0.58 / 0.56 s in Firefox 159 (q4 / q8 / fp16 / fp32). On WebGPU, Safari takes 0.58 s with `q4` and 5.8 s with `q8`. The sizes give one more reason to skip 4-bit on WASM: these `q4` files are not much smaller than `q8`, and for SmolLM2-360M they are larger.
 
+### Limited memory: an iPad running Safari
+
+On an iPad (A16) in Safari, a shared WebAssembly memory was accepted at a 1 GB maximum and refused at 2 GB (issue #45). That is one device and one Safari version, and it differs between devices, versions and even reloads. onnxruntime-web copies the model file into that heap while it creates a session, on WebGPU as well as on WASM, so a file of about 300 MB fails there with `std::bad_alloc` ("Can't create a session"). DistilGPT-2, on that iPad:
+
+| dtype | file | result |
+|---|---|---|
+| `q8` | 85 MB | WASM: loads and generates |
+| `fp16` | 165 MB | WebGPU: loads, 24 tokens in 1.9 s |
+| `q4f16` | 165 MB | WebGPU: loads, 24 tokens in 1.5 s |
+| `q4` | 329 MB | WebGPU: `std::bad_alloc` |
+| `fp32` | 330 MB | WebGPU: `std::bad_alloc` |
+
+- **Pass a `dtype` whose file is small**, as above. The `q4` file of DistilGPT-2 is as large as `fp32`, so file sizes, not names, tell what fits. The default order (`q8`, `int8`, `fp32`) is a poor guess on WebGPU, and a memory error no longer moves on to the next, larger dtype.
+- **What lmLite does for such a browser.** The site builds (the demo and the apps) patch onnxruntime-web to ask for a smaller memory maximum (4, 2, 1 GB, then 512 MB) instead of 4 GB, without which it cannot start there. When the browser refuses a 2 GB shared memory, `lmlite.js` also creates sessions with weight packing off (`disable_prepacking`), which let DistilGPT-2 `q8` load in a 1 GB heap at the same speed. A package install that loads onnxruntime-web from jsDelivr gets the second change only: its 4 GB request is not patched.
+- **Not measured:** other models and other iPads, `fp16` and `q4f16` on WASM, and whether a device with more memory accepts a larger maximum.
+
 ## Downloading and bundling models
 
 Use `LLM.chat(messages)` for conversational models. Transformers.js applies the
