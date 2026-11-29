@@ -248,16 +248,42 @@ async function packImages(value, raw) {
 // separate module that stays shared. Upgrade by importing the web build of onnxruntime-web fresh too.
 let transformersGeneration = 0;
 
+const withQuery = (url, ...params) => {
+  const query = params.filter(Boolean).join('&');
+  return query ? `${url}?${query}` : url;
+};
+
+// The files a site serves itself change with a build, and GitHub Pages lets a browser keep them for a while: an iPad kept
+// an old onnxruntime-web for an hour after a fix (#45). The build writes a hash of the files to version.txt. It is asked
+// for with `no-cache`, a revalidation that costs a small request, and goes into the URL of every file, so a changed
+// file is fetched at once and an unchanged one stays cached. An older site has none: the plain URLs.
+const vendorVersions = new Map();
+function vendorVersion(base) {
+  if (!vendorVersions.has(base)) {
+    vendorVersions.set(base, (async () => {
+      try {
+        const response = await fetch(`${base}version.txt`, { cache: 'no-cache' });
+        return response.ok ? (await response.text()).trim() : '';
+      } catch {
+        return '';
+      }
+    })());
+  }
+  return vendorVersions.get(base);
+}
+
 // Transformers.js from the site's vendor/transformers/ when the build put it there, else from jsDelivr.
 function loadTransformers() {
   transformersModule ??= (async () => {
-    const fresh = transformersGeneration ? `?fresh=${transformersGeneration}` : '';
+    const fresh = transformersGeneration ? `fresh=${transformersGeneration}` : '';
     const root = siteRoot();
     if (root) {
       const base = `${root}vendor/transformers/`;
+      const version = await vendorVersion(base);
+      const rev = version && `rev=${version}`;
       let transformers = null;
       try {
-        transformers = await import(`${base}transformers.min.js${fresh}`);
+        transformers = await import(withQuery(`${base}transformers.min.js`, rev, fresh));
       } catch {
         // Not self-hosted: fall back to the CDN below.
       }
@@ -267,13 +293,13 @@ function loadTransformers() {
         const wasm = transformers.env.backends.onnx.wasm;
         if (wasm.wasmPaths && typeof wasm.wasmPaths === 'object') {
           wasm.wasmPaths = Object.fromEntries(
-            Object.entries(wasm.wasmPaths).map(([kind, url]) => [kind, base + url.split('/').pop()])
+            Object.entries(wasm.wasmPaths).map(([kind, url]) => [kind, withQuery(base + url.split('/').pop(), rev)])
           );
         }
         return transformers;
       }
     }
-    return import(`${TRANSFORMERS_URL}${fresh}`);
+    return import(withQuery(TRANSFORMERS_URL, fresh));
   })().catch((error) => {
     transformersModule = null;  // let the next call retry, e.g. after a network error
     throw error;
@@ -1399,7 +1425,9 @@ function loadOrt() {
     let ort = null;
     if (root) {
       try {
-        ort = await import(`${root}vendor/transformers/${file}`);
+        const base = `${root}vendor/transformers/`;
+        const version = await vendorVersion(base);
+        ort = await import(withQuery(base + file, version && `rev=${version}`));
       } catch {
         // Not self-hosted: fall back to the CDN below.
       }

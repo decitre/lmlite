@@ -8,14 +8,24 @@ afterEach(() => { vi.unstubAllGlobals(); });
 // The self-hosted Transformers.js of a site, and the copy imported after a WebGPU run failed, in the order loaded.
 const vendored = vi.hoisted(() => {
   const loads = [];
+  const envs = {};
   const make = (name) => () => {
     loads.push(name);
-    return { pipeline: async () => async () => [], env: { backends: { onnx: { wasm: { wasmPaths: { mjs: 'https://cdn.example/a.mjs' } } } } } };
+    const env = { backends: { onnx: { wasm: { wasmPaths: { mjs: 'https://cdn.example/a.mjs' } } } } };
+    envs[name] = env;
+    return { pipeline: async () => async () => [], env };
   };
-  return { loads, make };
+  return { loads, envs, make };
 });
 vi.mock('https://example.test/demo/vendor/transformers/transformers.min.js', () => vendored.make('first')());
 vi.mock('https://example.test/demo/vendor/transformers/transformers.min.js?fresh=1', () => vendored.make('fresh')());
+// With the version of the site's files (version.txt), which the build writes.
+vi.mock('https://example.test/demo/vendor/transformers/transformers.min.js?rev=abc123', () => vendored.make('versioned')());
+vi.mock('https://example.test/demo/vendor/transformers/transformers.min.js?rev=abc123&fresh=1', () => vendored.make('versioned fresh')());
+vi.mock('https://example.test/demo/vendor/transformers/ort.webgpu.min.mjs?rev=abc123', async () => {
+  vendored.loads.push('versioned ort');
+  return await import('https://cdn.jsdelivr.net/npm/onnxruntime-web@1.2.3/dist/ort.webgpu.min.mjs');
+});
 
 // The copy of Transformers.js that is imported after a WebGPU run failed: the same mock, counted.
 const freshLoads = vi.hoisted(() => ({ count: 0 }));
@@ -993,6 +1003,7 @@ describe('BrowserRuntime task pipelines', () => {
   it('imports the fresh copy of a self-hosted Transformers.js from the site too', async () => {
     vi.resetModules();
     vi.stubGlobal('location', new URL('https://example.test/demo/lab/index.html'));
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 404 })));  // an older site: no version.txt
     await import('./lmlite.js');
     const Runtime = globalThis.lmLite.BrowserRuntime;
     vendored.loads.length = 0;
@@ -1003,6 +1014,28 @@ describe('BrowserRuntime task pipelines', () => {
     await new Runtime({ task: 'translation', task_model: 'org/t', backend: 'wasm' }).init();
 
     expect(vendored.loads).toEqual(['first', 'fresh']);
+  });
+
+  it('puts the version of a site\'s files in the URL of each, with the fresh copy too, asking for it once', async () => {
+    vi.resetModules();
+    vi.stubGlobal('location', new URL('https://example.test/demo/lab/index.html'));
+    const fetch = vi.fn(async () => new Response('abc123\n'));
+    vi.stubGlobal('fetch', fetch);
+    await import('./lmlite.js');
+    const { BrowserRuntime: Runtime, loadOnnxModel: loadModel } = globalThis.lmLite;
+    vendored.loads.length = 0;
+    const gpu = new Runtime({ task: 'translation', task_model: 'org/t', backend: 'webgpu' });
+    await gpu.init();
+
+    expect(fetch).toHaveBeenCalledWith('https://example.test/demo/vendor/transformers/version.txt', { cache: 'no-cache' });
+    expect(vendored.envs.versioned.backends.onnx.wasm.wasmPaths.mjs).toBe('https://example.test/demo/vendor/transformers/a.mjs?rev=abc123');
+    gpu.taskPipeline = vi.fn(async () => { throw new Error('failed to call OrtRun(): Failed to create a WebGPU compute pipeline'); });
+    await expect(gpu.runTask('hello', '{}')).rejects.toThrow('translation failed');
+    await new Runtime({ task: 'translation', task_model: 'org/t', backend: 'wasm' }).init();
+    await loadModel(new Uint8Array([1, 2, 3]), 'wasm');
+
+    expect(vendored.loads).toEqual(['versioned', 'versioned fresh', 'versioned ort']);
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it('does not try a larger dtype after an out-of-memory error', async () => {

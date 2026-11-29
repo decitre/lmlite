@@ -140,6 +140,17 @@ PY
   touch "$TRANSFORMERS_DIR/.complete-3"
 fi
 
+# A hash of the files: lmlite.js asks for version.txt and puts it in their URLs, so that a browser that kept an old copy
+# fetches a changed file at once (#45). Made on every build, from the patched files.
+$PYTHON_CMD - "$TRANSFORMERS_DIR" <<'PY' || exit 1
+import hashlib, pathlib, sys
+folder = pathlib.Path(sys.argv[1])
+digest = hashlib.sha256()
+for name in sorted(path.name for path in folder.iterdir() if path.is_file() and not path.name.startswith(".") and path.name != "version.txt"):
+    digest.update(name.encode() + (folder / name).read_bytes())
+(folder / "version.txt").write_text(digest.hexdigest()[:12] + "\n")
+PY
+
 # Added to the built site, not its contents: xeus would otherwise pack them into the kernel's mounted files.
 # lmlite.js fetches both over HTTP.
 add_site_assets() {
