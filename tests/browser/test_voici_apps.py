@@ -10,6 +10,7 @@ two cats, and a fake microphone plays a recording of an English sentence.
 
 import functools
 import http.server
+import re
 import threading
 import urllib.request
 from pathlib import Path
@@ -90,6 +91,7 @@ def test_camera_app_shows_the_camera_then_the_objects_with_a_retry_button(site, 
                 "return {playing: v.offsetParent !== null && !v.paused, "
                 "images: [...document.querySelectorAll('img')].filter(i => i.naturalWidth && i.offsetParent).length}; }"
             )
+            page.get_by_label("Debug").check()
             first = visible(page, "Take a shot")
             page.get_by_role("button", name="Take a shot", exact=True).click()
             page.get_by_role("button", name="Retry", exact=True).wait_for()
@@ -113,6 +115,8 @@ def test_camera_app_shows_the_camera_then_the_objects_with_a_retry_button(site, 
     assert live == {"playing": True, "images": 0}  # the camera's picture, nothing else
     assert first[0]["left"] == retry[0]["left"] < 100  # one button, top left, whose label changes
     assert "cat 1.00" in text and "couch" in text  # the objects, from the photo of the two cats
+    assert re.search(r"\((wasm|webgpu), \d+\.\d s\)", text)  # the backend and the time of the detection
+    assert "strongest:" in text and "browser:" in text and "adapter:" in text  # the Debug box
     assert result == {"camera_hidden": True, "images": 1}  # the result replaces the camera
     assert back is True  # Retry gives the camera back
 
@@ -126,6 +130,7 @@ def test_translator_app_records_then_gives_the_french_text_and_voice_with_a_retr
         )
         try:
             page.get_by_role("button", name="Record", exact=True).wait_for()
+            page.get_by_label("Debug").check()
             idle = visible(page, "Record")
             page.get_by_role("button", name="Record", exact=True).click()
             page.get_by_role("button", name="Stop", exact=True).wait_for()
@@ -147,5 +152,7 @@ def test_translator_app_records_then_gives_the_french_text_and_voice_with_a_retr
 
     assert idle[0]["left"] == recording[0]["left"] == working[0]["left"] < 100 and working[0]["disabled"]
     assert "English:" in text and "French:" in text and "pays" in text  # "country", in the French sentence
+    assert re.search(r"whisper-tiny\.en on (wasm|webgpu): \d+\.\d s", text) and "mms-tts-fra on" in text  # per step
+    assert "heard:" in text and "browser:" in text and "recording:" in text  # the Debug box
     assert len(voice) == 1 and voice[0]["error"] is None and voice[0]["duration"] > 4
     assert cleared  # Retry starts again
