@@ -31,6 +31,7 @@ const fakeModel = (values = {}) => {
     save_changes() {},
     on: (event, handler) => { handlers[event] = handler; },
     python(name, value) { model.values[name] = value; handlers[`change:${name}`]?.(); },
+    message(payload) { handlers['msg:custom']?.(payload); },
   };
   return model;
 };
@@ -56,7 +57,7 @@ describe('CameraCapture request()', () => {
   let tracks, model, cancel, shoot, bar, video, mount;
   beforeEach(() => {
     tracks = [{ stop: vi.fn() }];
-    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: vi.fn(async () => ({ getTracks: () => tracks })) } });
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: vi.fn(async () => ({ getTracks: () => tracks, getVideoTracks: () => tracks })) } });
     mount = async (values) => {
       model = fakeModel({ pending_request: {}, ...values });
       const widget = await load('camera.py');
@@ -117,7 +118,7 @@ describe('CameraCapture request()', () => {
     await mount();
     model.python('pending_request', { id: 7, prompt: 'Tap' });
     cancel.onclick();  // while the permission prompt is open
-    grant({ getTracks: () => tracks });
+    grant({ getTracks: () => tracks, getVideoTracks: () => tracks });
     await settle();
 
     expect(tracks[0].stop).toHaveBeenCalled();
@@ -150,6 +151,46 @@ describe('CameraCapture request()', () => {
 
     expect(shown(bar)).toBe(true);
     expect(bar.children[0].textContent).toBe('Early');
+  });
+});
+
+describe('CameraCapture switch()', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('opens the next camera by its id, wraps round, and names the one in use', async () => {
+    const cameras = ['a', 'b', 'c'].map((id) => ({ kind: 'videoinput', deviceId: id, label: `camera ${id}` }));
+    const getUserMedia = vi.fn(async ({ video }) => {
+      const id = video.deviceId?.exact ?? 'a';
+      const track = { stop: vi.fn(), label: `camera ${id}`, getSettings: () => ({ deviceId: id }) };
+      return { getTracks: () => [track], getVideoTracks: () => [track] };
+    });
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia, enumerateDevices: async () => [...cameras, { kind: 'audioinput' }] } });
+    const model = fakeModel({ controls: false, autostart: true });
+    (await load('camera.py')).render({ model, el: fakeElement() });
+    await settle();
+    expect(model.sent.device).toBe('camera a');
+
+    const names = [];
+    for (let i = 0; i < 3; i++) {
+      model.message({ do: 'switch' });
+      await settle();
+      names.push(model.sent.device);
+    }
+    expect(names).toEqual(['camera b', 'camera c', 'camera a']);
+    expect(getUserMedia.mock.calls.slice(1).map((call) => call[0].video.deviceId.exact)).toEqual(['b', 'c', 'a']);
+  });
+
+  it('keeps the only camera and says so', async () => {
+    const getUserMedia = vi.fn(async () => ({ getTracks: () => [], getVideoTracks: () => [] }));
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia, enumerateDevices: async () => [{ kind: 'videoinput', deviceId: 'a' }] } });
+    const model = fakeModel({ controls: false, autostart: true });
+    (await load('camera.py')).render({ model, el: fakeElement() });
+    await settle();
+    model.message({ do: 'switch' });
+    await settle();
+
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
+    expect(elements.some((element) => element.textContent === 'Only one camera found.')).toBe(true);
   });
 });
 

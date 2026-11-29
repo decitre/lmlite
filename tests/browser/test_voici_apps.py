@@ -93,6 +93,10 @@ def test_camera_app_shows_the_camera_then_the_objects_with_a_retry_button(site, 
             )
             page.get_by_label("Debug").check()
             first = visible(page, "Take a shot")
+            page.get_by_role("button", name="Switch camera", exact=True).click()  # the fake device has one camera
+            page.wait_for_function(
+                "[...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Take a shot' && !b.disabled)"
+            )
             page.get_by_role("button", name="Take a shot", exact=True).click()
             page.get_by_role("button", name="Retry", exact=True).wait_for()
             text = page.inner_text("body")
@@ -116,7 +120,7 @@ def test_camera_app_shows_the_camera_then_the_objects_with_a_retry_button(site, 
     assert first[0]["left"] == retry[0]["left"] < 100  # one button, top left, whose label changes
     assert "cat 1.00" in text and "couch" in text  # the objects, from the photo of the two cats
     assert re.search(r"\((wasm|webgpu), \d+\.\d s\)", text)  # the backend and the time of the detection
-    assert "strongest:" in text and "browser:" in text and "adapter:" in text  # the Debug box
+    assert "strongest:" in text and "browser:" in text and "adapter:" in text and "camera:" in text  # the Debug box
     assert result == {"camera_hidden": True, "images": 1}  # the result replaces the camera
     assert back is True  # Retry gives the camera back
 

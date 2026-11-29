@@ -51,6 +51,7 @@ export default {
     el.append(controls, video, photo, bar);
 
     let stream = null;
+    let deviceId = null;  // set by switch(): a camera picked by its id, instead of the front or rear preference
     let pending = null;  // {id, ownStream}: the request in progress; ownStream is true when it started the camera
     const stop = () => {
       stream?.getTracks().forEach((track) => track.stop());
@@ -99,12 +100,13 @@ export default {
       start.disabled = true;
       const asked = pending;  // the request that started the camera, if any
       try {
-        const granted = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing.value } }, audio: false });
+        const granted = await navigator.mediaDevices.getUserMedia({ video: deviceId ? { deviceId: { exact: deviceId } } : { facingMode: { ideal: facing.value } }, audio: false });
         if (asked && pending !== asked) {
           granted.getTracks().forEach((track) => track.stop());  // the request ended while the permission prompt was open
           return;
         }
         stream = granted;
+        model.set("device", granted.getVideoTracks()[0]?.label ?? "");
         video.srcObject = stream;
         video.style.display = "";
         photo.style.display = "none";
@@ -125,6 +127,19 @@ export default {
       }
     };
     start.onclick = () => (stream ? stop() : startCamera());
+
+    // Cycles through the cameras the browser lists, one per call. Not meant while a request() is waiting.
+    const switchCamera = async () => {
+      const cameras = (await navigator.mediaDevices.enumerateDevices()).filter((device) => device.kind === "videoinput");
+      if (cameras.length < 2) {
+        status.textContent = "Only one camera found.";
+        return;
+      }
+      const current = stream?.getVideoTracks()[0]?.getSettings().deviceId ?? deviceId;
+      deviceId = cameras[(cameras.findIndex((device) => device.deviceId === current) + 1) % cameras.length].deviceId;
+      stop();
+      await startCamera();
+    };
 
     const takePhoto = async () => {
       if (!stream || !video.videoWidth) {
@@ -179,6 +194,7 @@ export default {
       if (message.do === "start") startCamera();
       if (message.do === "take") takePhoto();
       if (message.do === "stop") stop();
+      if (message.do === "switch") switchCamera();
     });
     if (model.get("autostart") === true) {
       startCamera();
@@ -245,6 +261,8 @@ class CameraCapture(_Requests, anywidget.AnyWidget):
     running = traitlets.Bool(False).tag(sync=True)
     # What the browser took: width, height (pixels) and bytes.
     info = traitlets.Dict().tag(sync=True)
+    # The name of the camera in use, as the browser gives it ("camera2 0, facing back"): empty until one runs.
+    device = traitlets.Unicode("").tag(sync=True)
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -324,6 +342,13 @@ class CameraCapture(_Requests, anywidget.AnyWidget):
     def stop(self):
         """Stop the camera and release it, as the Stop camera button does."""
         self.send({"do": "stop"})
+
+    def switch(self):
+        """Switch to the next camera the browser lists, again and again to go round them, and restart the picture.
+
+        ``device`` names the camera in use. A device with one camera says so in the widget and keeps it.
+        """
+        self.send({"do": "switch"})
 
     def clear(self):
         """Forget the photo, so that ``wait()`` waits for a new one."""
