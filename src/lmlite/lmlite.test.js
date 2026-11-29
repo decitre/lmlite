@@ -5,6 +5,18 @@ import './lmlite.js';
 beforeEach(() => { vi.stubGlobal('navigator', { gpu: { requestAdapter: async () => ({}) } }); });
 afterEach(() => { vi.unstubAllGlobals(); });
 
+// The self-hosted Transformers.js of a site, and the copy imported after a WebGPU run failed, in the order loaded.
+const vendored = vi.hoisted(() => {
+  const loads = [];
+  const make = (name) => () => {
+    loads.push(name);
+    return { pipeline: async () => async () => [], env: { backends: { onnx: { wasm: { wasmPaths: { mjs: 'https://cdn.example/a.mjs' } } } } } };
+  };
+  return { loads, make };
+});
+vi.mock('https://example.test/demo/vendor/transformers/transformers.min.js', () => vendored.make('first')());
+vi.mock('https://example.test/demo/vendor/transformers/transformers.min.js?fresh=1', () => vendored.make('fresh')());
+
 // The copy of Transformers.js that is imported after a WebGPU run failed: the same mock, counted.
 const freshLoads = vi.hoisted(() => ({ count: 0 }));
 vi.mock('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2?fresh=1', async () => {
@@ -976,6 +988,21 @@ describe('BrowserRuntime task pipelines', () => {
     await expect(gpu.runTask('hello', '{}')).rejects.toThrow('translation failed');
     await new Runtime({ task: 'translation', task_model: 'org/t', backend: 'wasm' }).init();
     expect(freshLoads.count).toBe(before + 1);
+  });
+
+  it('imports the fresh copy of a self-hosted Transformers.js from the site too', async () => {
+    vi.resetModules();
+    vi.stubGlobal('location', new URL('https://example.test/demo/lab/index.html'));
+    await import('./lmlite.js');
+    const Runtime = globalThis.lmLite.BrowserRuntime;
+    vendored.loads.length = 0;
+    const gpu = new Runtime({ task: 'translation', task_model: 'org/t', backend: 'webgpu' });
+    await gpu.init();
+    gpu.taskPipeline = vi.fn(async () => { throw new Error('failed to call OrtRun(): Failed to create a WebGPU compute pipeline'); });
+    await expect(gpu.runTask('hello', '{}')).rejects.toThrow('translation failed');
+    await new Runtime({ task: 'translation', task_model: 'org/t', backend: 'wasm' }).init();
+
+    expect(vendored.loads).toEqual(['first', 'fresh']);
   });
 
   it('rejects unsupported tasks and missing models before loading', async () => {
