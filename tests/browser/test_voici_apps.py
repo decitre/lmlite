@@ -82,6 +82,10 @@ def test_camera_app_shows_the_camera_then_the_objects_with_a_retry_button(site, 
         browser, page = open_app(
             playwright, site, "camera-objects", "camera", [f"--use-file-for-fake-video-capture={cats}"]
         )
+        requests = []
+        page.context.on(
+            "request", lambda request: requests.append(request.url)
+        )  # the kernel's too: it runs in a worker
         try:
             page.wait_for_function(
                 "[...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Take a shot' && !b.disabled)"
@@ -121,6 +125,9 @@ def test_camera_app_shows_the_camera_then_the_objects_with_a_retry_button(site, 
     assert "cat 1.00" in text and "couch" in text  # the objects, from the photo of the two cats
     assert re.search(r"\((wasm|webgpu), \d+\.\d s\)", text)  # the backend and the time of the detection
     assert "strongest:" in text and "browser:" in text and "adapter:" in text and "camera:" in text  # the Debug box
+    vendored = [url for url in requests if "/vendor/transformers/" in url and not url.endswith("version.txt")]
+    assert any(url.endswith("version.txt") for url in requests) and vendored
+    assert all("rev=" in url for url in vendored), vendored  # a changed file is not served from the browser's cache
     assert result == {"camera_hidden": True, "images": 1}  # the result replaces the camera
     assert back is True  # Retry gives the camera back
 
