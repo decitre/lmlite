@@ -61,6 +61,24 @@ const AUDIO_SAMPLING_RATE = 16000;
 // Dtype order tried when no dtype is configured (generation, classification and task pipelines).
 const DEFAULT_DTYPES = ['q8', 'int8', 'fp32'];
 
+// onnxruntime-web packs the weights of some operators when it creates a session, which needs a heap several times the
+// size of the model. A browser that refuses a shared WebAssembly memory above 1 GB (an iPad running Safari did, #45)
+// cannot grow that far: DistilGPT-2 q8, 85 MB, failed with std::bad_alloc, and it loads in 1 GB without packing, at the
+// same speed. This has to be decided before the first load: a failed attempt leaves the heap used, and a retry fails too.
+const PACKING_OFF = { extra: { session: { disable_prepacking: '1' } } };
+let heapLimited = null;
+function limitedHeap() {
+  heapLimited ??= (() => {
+    try {
+      new WebAssembly.Memory({ initial: 1, maximum: 32768, shared: true });  // 2 GB, reserved and released at once
+      return false;
+    } catch (error) {
+      return error instanceof RangeError;  // refused for its size; any other error means shared memory is not offered
+    }
+  })();
+  return heapLimited;
+}
+
 // Decode PCM or float WAV into mono Float32Array samples at samplingRate (mirrors _read_wav in pipeline.py).
 function decodeWav(buffer, samplingRate = AUDIO_SAMPLING_RATE) {
   const view = new DataView(buffer);
@@ -542,10 +560,11 @@ class BrowserRuntime {
     for (const dtype of this._resolveDtypes(dtypes)) {
       tried.push(dtype);
       try {
-        return await pipelineFn(task, modelId, { ...extraOptions, dtype });
+        return await pipelineFn(task, modelId, { ...extraOptions, dtype, ...(limitedHeap() ? { session_options: PACKING_OFF } : {}) });
       } catch (error) {
         const msg = String(error?.message ?? error);
-        if (this._isRecoverableDtypeError(msg)) {
+        // Not out of memory: the next dtype is larger, so it cannot do better, and its error would hide this one.
+        if (!MEMORY_ERROR.test(msg) && this._isRecoverableDtypeError(msg)) {
           console.warn(`dtype '${dtype}' not available for ${modelId}, trying next…`);
           lastError = error;
         } else {
@@ -678,6 +697,7 @@ class BrowserRuntime {
             ...embeddingOptions,
             ...(device === null ? {} : { device }),
             ...(this.embeddingDtype ? { dtype: this.embeddingDtype } : {}),
+            ...(limitedHeap() ? { session_options: PACKING_OFF } : {}),
           }),
         });
         this.embedder = value;
@@ -1515,7 +1535,7 @@ async function loadOnnxModel(source, backend = 'wasm', expectedSha256 = null, us
     device: backend,
     enabled: backendFallback,
     what: 'the ONNX model',
-    load: (device) => ort.InferenceSession.create(loaded.bytes, { executionProviders: [device] }),
+    load: (device) => ort.InferenceSession.create(loaded.bytes, { executionProviders: [device], ...(limitedHeap() ? PACKING_OFF : {}) }),
   });
   return new OnnxModel(session, {
     backend: used,

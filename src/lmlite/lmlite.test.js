@@ -1005,6 +1005,73 @@ describe('BrowserRuntime task pipelines', () => {
     expect(vendored.loads).toEqual(['first', 'fresh']);
   });
 
+  it('does not try a larger dtype after an out-of-memory error', async () => {
+    const { pipeline } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
+    pipeline.mockReset();
+    pipeline.mockRejectedValue(new Error("Can't create a session. ERROR_CODE: 6, ERROR_MESSAGE: std::bad_alloc"));
+
+    await expect(new BrowserRuntime({ task: 'translation', task_model: 'org/t' }).init()).rejects.toThrow('std::bad_alloc');
+
+    expect(pipeline).toHaveBeenCalledTimes(1);  // q8 only: int8 and fp32 are larger
+    expect(pipeline.mock.calls[0][2].dtype).toBe('q8');
+  });
+
+  it('still tries the next dtype when one is not available', async () => {
+    const { pipeline } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
+    pipeline.mockReset();
+    pipeline.mockRejectedValueOnce(new Error('Could not locate file: model_quantized.onnx')).mockResolvedValue(vi.fn());
+
+    await new BrowserRuntime({ task: 'translation', task_model: 'org/t' }).init();
+
+    expect(pipeline.mock.calls.map((call) => call[2].dtype)).toEqual(['q8', 'int8']);
+  });
+
+  describe('in a browser that refuses a shared WebAssembly memory above 1 GB', () => {
+    const PACKING_OFF = { extra: { session: { disable_prepacking: '1' } } };
+    // The heap check of lmlite.js is made once per module: start each test from a new one.
+    const load = async (refuse) => {
+      vi.stubGlobal('WebAssembly', Object.create(WebAssembly, {
+        Memory: { value: function (descriptor) { if (refuse && descriptor.maximum > 16384) throw new RangeError('Out of memory'); } },
+      }));
+      vi.resetModules();
+      await import('./lmlite.js');
+      return globalThis.lmLite;
+    };
+
+    it('loads pipelines and the embedder without weight packing', async () => {
+      const { BrowserRuntime: Runtime } = await load(true);
+      const { pipeline } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
+      pipeline.mockReset();
+      pipeline.mockResolvedValue(vi.fn());
+
+      await new Runtime({ task: 'translation', task_model: 'org/t' }).init();
+      await new Runtime({ embedding_model: 'org/e' }).init();
+
+      expect(pipeline.mock.calls.map((call) => call[2].session_options)).toEqual([PACKING_OFF, PACKING_OFF]);
+    });
+
+    it('leaves packing on when the browser accepts a 2 GB memory', async () => {
+      const { BrowserRuntime: Runtime } = await load(false);
+      const { pipeline } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
+      pipeline.mockReset();
+      pipeline.mockResolvedValue(vi.fn());
+
+      await new Runtime({ task: 'translation', task_model: 'org/t' }).init();
+
+      expect(pipeline.mock.calls[0][2]).not.toHaveProperty('session_options');
+    });
+
+    it('creates a bare ONNX session without weight packing too', async () => {
+      const { loadOnnxModel: loadModel } = await load(true);
+      const ort = await import('https://cdn.jsdelivr.net/npm/onnxruntime-web@1.2.3/dist/ort.webgpu.min.mjs');
+      ort.InferenceSession.create.mockClear();
+
+      await loadModel(new Uint8Array([1, 2, 3]), 'wasm');
+
+      expect(ort.InferenceSession.create.mock.calls.at(-1)[1]).toMatchObject(PACKING_OFF);
+    });
+  });
+
   it('rejects unsupported tasks and missing models before loading', async () => {
     const { pipeline } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
     pipeline.mockReset();

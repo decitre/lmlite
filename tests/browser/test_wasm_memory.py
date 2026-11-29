@@ -17,6 +17,7 @@ import threading
 from pathlib import Path
 
 import pytest
+from kernels import run_in_pyodide
 from playwright.sync_api import sync_playwright
 
 pytestmark = pytest.mark.browser
@@ -70,3 +71,32 @@ def test_onnxruntime_instantiates_when_a_shared_memory_is_limited_to_1_gb():
         server.server_close()
 
     assert result == {"ort-wasm-simd-threaded.asyncify.mjs": "ok", "ort-wasm-simd-threaded.mjs": "ok"}
+
+
+# DistilGPT-2 q8 (85 MB) needs a heap between 768 MB and 1 GB to create its session with weight packing off, and more than
+# 1 GB with it on: with a 1 GB heap it failed with std::bad_alloc, as on an iPad (#45). The script makes the page behave
+# like that Safari: a shared memory above 1 GB is refused when lmlite.js checks for it (initial: 1 page), and
+# onnxruntime-web gets the 1 GB that the patched glue would settle for (it asks for initial: 256 pages).
+HEAP_1GB = """(() => {
+  const Original = WebAssembly.Memory;
+  WebAssembly.Memory = function (descriptor) {
+    if (!descriptor.shared) return new Original(descriptor);
+    if (descriptor.initial === 1 && descriptor.maximum > 16384) throw new RangeError('Out of memory');
+    return new Original({ ...descriptor, maximum: Math.min(descriptor.maximum, 16384) });
+  };
+  WebAssembly.Memory.prototype = Original.prototype;
+})()"""
+KERNEL_DISTILGPT2 = """
+import json
+from lmlite import LLM
+
+llm = await LLM.create(generator_model="distilgpt2", backend="wasm", dtype="q8", quiet=True, max_new_tokens=8, do_sample=False)
+text = await llm.generate("Python is")
+await llm.dispose()
+print("RESULT" + json.dumps({"generated": bool(text)}))
+"""
+
+
+def test_distilgpt2_loads_when_the_heap_is_limited_to_1_gb(source_server):
+    result = run_in_pyodide(source_server, KERNEL_DISTILGPT2, init_script=HEAP_1GB)  # a download of 85 MB, once
+    assert result == {"generated": True}
