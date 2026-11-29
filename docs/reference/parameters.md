@@ -83,6 +83,17 @@ What it costs you:
 - **An `OnnxModel` may not run on WASM.** A model that needs an operator the WASM backend lacks, or that is too large for WASM, fails there instead; and the speed and numerical results can differ between backends.
 - **A software adapter** (a CPU emulation of WebGPU) counts as an adapter, so it does not fall back and can be slower than WASM.
 
+## `pipeline()` on images: `image_size`
+
+`await pipeline("object-detection", model="detr-resnet-50", image_size=480)` resizes the shorter side of each image to 480 pixels before inference, instead of the model's own size. DETR's is 800, so a 640 x 480 camera photo is scaled up to about 1067 x 800 first, and inference costs more than the photo needs. Measured on WASM on an Apple M-series Mac (single-threaded, Chromium), with the same objects found:
+
+| Photo | default (800) | `image_size=480` |
+|---|---|---|
+| two cats, 640 x 480 | 5.6 s | 2.1 s |
+| a person, 480 x 360, and a table, 522 x 374 | 5.3 s | 1.2 s |
+
+A smaller photo gains more, and 320 took about a tenth of the default time with slightly lower scores and one extra weak box in a test (#126). It is a positive integer, and only models whose image processor resizes by the shorter side take it (DETR does; a model with a fixed height and width, such as ViT, raises an error naming `image_size`). The longest edge keeps the model's own ratio to the shorter one. It applies to `pipeline()` only; try it on your own photos, because the detections can change.
+
 If you hit ONNX runtime errors such as `Missing required scale ... DequantizeLinear` on WASM, try `backend="webgpu", dtype="fp32"` or set `dtype_fallbacks=["fp32"]` to avoid quantized variants.
 
 ```python

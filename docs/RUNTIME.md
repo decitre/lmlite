@@ -104,5 +104,24 @@ Not measured: kernel start-up time, the size of each site, and memory use of the
 ## Browsers tested
 
 - **Chromium and Firefox:** the notebooks for images, speech and the microphone run in the real JupyterLab UI with xeus-python (`lab-smoke`, with Playwright's browsers; see [DEVELOPMENT.md](DEVELOPMENT.md)). A user report adds stock Firefox 159 on an Apple-silicon Mac: model downloads, text to speech and the text-to-image recipe on WebGPU worked.
-- **Safari:** only Playwright's WebKit is tested, for cross-origin isolation (see [NATIVE.md](NATIVE.md)). The notebooks have not been run in Safari itself.
+- **Safari:** Playwright's WebKit is tested for cross-origin isolation (see [NATIVE.md](NATIVE.md)); the notebooks have not been run in Safari on a Mac. On an iPad it was run by hand, see the next section.
 - **WebGPU:** needs a hardware adapter. Headless Chromium uses a software adapter without float16 shaders, which is enough for small models but not for the text-to-image recipe.
+
+### Observed on real devices
+
+These are one owner's hand runs of the demos and the two apps (`camera-objects`, `speak-french`), mostly single runs, not a test matrix. The numbers are times for one photo or one generation. The apps' Debug box prints the browser, the WebGPU adapter and the backend that ran. The issues have the details.
+
+| Device and browser | What was seen |
+|---|---|
+| **iPad (A16), Safari** | WebGPU adapter: Apple, `shader-f16`, 44 storage buffers. A shared WebAssembly memory of 1 GB was accepted and 2 GB refused, so onnxruntime-web's 4 GB request failed with `RangeError: Out of memory` for any model until #127 and #128: with them, the camera app runs on WebGPU (DETR, one 640 x 480 photo in 10.5 s) and DistilGPT-2 loads. Model files of about 300 MB fail with `std::bad_alloc`; what fits is in [MODELS.md](MODELS.md#limited-memory-an-ipad-running-safari) (#45). A browser that kept the old runtime files kept failing until its site data was cleared; the files now carry a version in their URL (#130). |
+| **Galaxy S20 FE (Android 10, Adreno 6xx), Chrome 158** | WebGPU adapter: Qualcomm, `shader-f16`, 16 storage buffers. WebGPU ran **without an error and returned nothing** (DETR: no candidate above 0.05, after 28.6 s). The apps now treat that as a failure and retry on WASM (#124): DETR then takes about 25.7 s per photo. Chrome lists four cameras (front and rear, two each), so `CameraCapture.switch()` takes four taps to come back to the first (#117, #126). |
+| **Galaxy S20 FE, Firefox for Android** | The camera app found objects. The backend was not shown then, and Firefox for Android is not expected to offer WebGPU (not checked). |
+| **Galaxy Tab S10 Lite, Chrome and Firefox** | The camera app and the translator worked in both. The backend was not shown when they were run, so it is not known whether either used WebGPU. |
+| **Mac (Apple silicon), Firefox 161** | WebGPU adapter present (`shader-f16`, **9** storage buffers). DETR failed at its first run with `Failed to create a WebGPU compute pipeline ... Metal: no matching function for call to 'set_output_by_indices'`, and a retry on WASM then failed with the same error until onnxruntime-web was started afresh (#122). That fix was tested with a simulated failure, not confirmed on Firefox itself. Nine storage buffers is also why 4-bit models fail on Firefox's WebGPU (see [MODELS.md](MODELS.md#generation-dtype-selection)). |
+| **Mac, Chrome and Safari** | The camera app ran against the deployed site. Chromium (Playwright, Metal) runs both backends; DETR on WASM, single-threaded, took 5.0 to 5.6 s per 640 x 480 photo. |
+
+What this means in practice:
+- **Do not assume a WebGPU adapter works.** Two devices with an adapter (the S20 FE in Chrome and Firefox on the Mac) failed in different ways: one returned nothing, the other failed at the first inference, after a successful load. `backend_fallback` covers only a load that fails, so the apps check the result themselves and retry on WASM. A library-level run-time fallback is in #114.
+- **Check the backend that ran,** with `llm.backend` or the apps' Debug box, and keep `backend_fallback=False` for any proof that inference ran on the GPU.
+- **A phone on WASM is slow for large inputs.** One DETR photo took about 25 s on the S20 FE; `image_size=480` is the first thing to try (#126).
+- **The numbers are single runs on one device each.** A different device, Safari version or reload can differ, and the iPad's memory limit in particular is reported to vary.

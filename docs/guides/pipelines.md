@@ -30,6 +30,8 @@ await detector(jpeg_bytes, threshold=0.5)
 await classifier.dispose()
 ```
 
+**Speed on images.** An image pipeline resizes the photo to its model's own size before inference, and DETR's is large: the shorter side becomes 800 pixels, so a 640 x 480 camera photo is scaled up first. Pass `image_size=480` (the photo's own size) to `pipeline()` to skip that: on WASM it took about a third to a fifth of the time with the same objects found in a test, and it matters most on a phone, where one photo took about 25 s at the default. See [`image_size`](../reference/parameters.md#pipeline-on-images-image-size) for the numbers and the limits.
+
 The models each task was tested with, their licences and the ones known not to work are in [MODELS.md](../MODELS.md#task-pipelines-for-pipelinetask-model).
 
 Loading options are the same as for `LLM.create()`: `backend`, `dtype`, `dtype_fallbacks`, `hosted_models_url`, `auto_detect_local` and `local_models_path`. Model names, hosted files, browser caching, progress display and `export_models()` work the same way too. Load failures name the task, model and backend.

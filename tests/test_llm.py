@@ -1804,6 +1804,28 @@ class TestLLMPipeline:
         mock_js_module.lmLite.isModelCached.assert_awaited_once_with("opus-mt-en-fr")
         assert pipe.llm._models == ["opus-mt-en-fr"]
 
+    async def test_image_size_is_forwarded_and_checked(self, monkeypatch):
+        import sys
+
+        from lmlite import pipeline
+
+        mock_js_instance = MagicMock()
+        mock_js_instance.init = AsyncMock()
+        mock_js_module = types.ModuleType("js")
+        mock_js_module.lmLite = types.SimpleNamespace()
+        mock_js_module.lmLite.createRuntime = MagicMock(return_value=mock_js_instance)
+        mock_js_module.lmLite.isModelCached = AsyncMock(return_value=True)
+        monkeypatch.setitem(sys.modules, "js", mock_js_module)
+
+        with patch("lmlite._bridge.ensure_runtime"):
+            await pipeline("object-detection", model="detr-resnet-50", image_size=480)
+            for bad in (0, -1, 1.5, True, "480"):
+                with pytest.raises(ValueError, match="image_size must be a positive integer"):
+                    await pipeline("object-detection", model="detr-resnet-50", image_size=bad)
+
+        assert mock_js_module.lmLite.createRuntime.call_args.args[0]["image_size"] == 480
+        assert mock_js_module.lmLite.createRuntime.call_count == 1  # the bad sizes were refused before loading
+
     async def test_unsupported_task_lists_supported_tasks(self):
         from lmlite import LLM
 

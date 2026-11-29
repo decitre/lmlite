@@ -307,6 +307,19 @@ function loadTransformers() {
   return transformersModule;
 }
 
+// Sets the shorter side that the image processor of a task pipeline resizes to. DETR resizes to 800 by default, so a
+// 640 x 480 photo is scaled up to 1067 x 800: at 480, its own size, inference took a fifth of the time with the same
+// detections (#126). The longest edge keeps the ratio the model's own limits have (1333 / 800 for DETR).
+function setImageSize(taskPipeline, edge, task) {
+  const processor = taskPipeline.processor?.image_processor ?? taskPipeline.processor;
+  const size = processor?.size;
+  if (!size || size.shortest_edge === undefined) {
+    throw new Error(`image_size is not supported for ${task}: its image processor does not resize by the shorter side`);
+  }
+  const longest = size.longest_edge === undefined ? {} : { longest_edge: Math.round((size.longest_edge * edge) / size.shortest_edge) };
+  processor.size = { ...size, shortest_edge: edge, ...longest };
+}
+
 const MANIFEST_ATTEMPTS = 3;
 const MANIFEST_RETRY_MS = 250;
 
@@ -537,6 +550,7 @@ class BrowserRuntime {
     this.backend = (config.backend ?? 'wasm').toLowerCase();
     this.embeddingBackend = config.embedding_backend == null ? null : config.embedding_backend.toLowerCase();
     this.backendFallback = config.backend_fallback ?? true;
+    this.imageSize = config.image_size ?? null;  // the shorter side the image processor of a task pipeline resizes to
     this.fallbackReason = null;  // why WebGPU was given up for WASM, if it was
     this.dtype = config.dtype ?? null;
     this.dtypeFallbacks = Array.isArray(config.dtype_fallbacks) ? config.dtype_fallbacks : null;
@@ -790,6 +804,9 @@ class BrowserRuntime {
           ),
         });
         this.taskPipeline = value;
+        if (this.imageSize !== null) {
+          setImageSize(this.taskPipeline, this.imageSize, this.task);
+        }
         this._useBackend(backend, reason);
         console.log(`${this.task} model loaded successfully: ${this.taskModel}`);
       } catch (error) {
