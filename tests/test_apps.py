@@ -20,24 +20,24 @@ APPS = Path(__file__).resolve().parents[1] / "apps"
 
 
 class FakePipeline:
-    def __init__(self, backend, result, fails_on):
+    def __init__(self, backend, result, fails_on, empty=None, empty_on=()):
         self.llm = types.SimpleNamespace(backend=backend, backend_fallback_reason=None)
-        self.result, self.fails_on = result, fails_on
+        self.result, self.fails_on, self.empty, self.empty_on = result, fails_on, empty, empty_on
         self.dispose = AsyncMock()
 
     async def __call__(self, value, **options):
         if self.llm.backend in self.fails_on:
             raise RuntimeError("failed to call OrtRun(): shader")
-        return self.result
+        return self.empty if self.llm.backend in self.empty_on else self.result
 
 
-async def run_app(monkeypatch, name, result, fails_on=("webgpu",)):
+async def run_app(monkeypatch, name, result, fails_on=("webgpu",), empty=None, empty_on=()):
     """Run the app's cell with a fake `pipeline`, and return its namespace and the backends the app asked for."""
     asked = []
 
     async def pipeline(task, model, backend, quiet):
         asked.append(backend)
-        return FakePipeline(backend, result, fails_on)
+        return FakePipeline(backend, result, fails_on, empty, empty_on)
 
     monkeypatch.setattr(lmlite, "pipeline", pipeline)
     monkeypatch.setitem(sys.modules, "js", types.SimpleNamespace(eval=MagicMock()))
@@ -90,3 +90,33 @@ async def test_a_wasm_failure_is_not_retried(monkeypatch):
         await namespace["run"]("translation", "opus-mt-en-fr", "hi")
 
     assert asked == ["webgpu", "wasm"]  # one retry, then the error is shown
+
+
+async def test_the_camera_app_retries_on_wasm_when_webgpu_returns_no_candidates(monkeypatch):
+    from PIL import Image
+
+    found = [{"label": "cup", "score": 0.9, "box": {"xmin": 1, "ymin": 5, "xmax": 20, "ymax": 30}}]
+    namespace, asked = await run_app(monkeypatch, "camera-objects", found, fails_on=(), empty=[], empty_on=("webgpu",))
+    jpeg = io.BytesIO()
+    Image.new("RGB", (64, 48)).save(jpeg, format="JPEG")
+
+    await namespace["detect"](jpeg.getvalue())
+
+    assert asked == ["webgpu", "wasm"]
+    assert namespace["status"].value.startswith("Found: cup 0.90 (wasm after webgpu failed, ")
+    assert namespace["swapped"] == "WebGPU returned no candidates at all"
+
+
+async def test_the_translator_app_retries_on_wasm_when_webgpu_hears_nothing(monkeypatch):
+    namespace, asked = await run_app(
+        monkeypatch, "speak-french", {"text": "hi"}, fails_on=(), empty={"text": " "}, empty_on=("webgpu",)
+    )
+
+    assert await namespace["run"]("automatic-speech-recognition", "m", b"wav", lambda r: r["text"].strip()) == {
+        "text": "hi"
+    }
+    assert asked == ["webgpu", "wasm"]
+    assert "WebGPU gave an empty result" in namespace["notes"][1]
+    assert await namespace["run"]("text-to-speech", "t", "hi") == {
+        "text": "hi"
+    }  # no check: the result is taken as it is
