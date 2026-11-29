@@ -40,12 +40,14 @@ def webgpu_has_f16(source_server, args):
             browser.close()
 
 
-def run_in_pyodide(source_server, code, packages=("tqdm",), requests=None, args=()):
+def run_in_pyodide(source_server, code, packages=("tqdm",), requests=None, args=(), init_script=None):
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(args=list(args))
         try:
             page = browser.new_page()
             page.set_default_timeout(TIMEOUT)
+            if init_script:
+                page.add_init_script(init_script)  # runs before the page's own scripts
             if requests is not None:
                 page.on("request", lambda request: requests.append(request.url))
             page.goto(source_server, wait_until="domcontentloaded")
