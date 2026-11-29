@@ -224,15 +224,22 @@ async function packImages(value, raw) {
   return [JSON.stringify(structure), ...buffers];
 }
 
+// A WebGPU run that failed leaves onnxruntime-web in a state where a session created afterwards, even a WASM one, fails
+// with the same error. After such a failure the next load imports a fresh copy of Transformers.js, whose onnxruntime-web starts clean.
+// shortcut: that isolates only when onnxruntime-web is inside the file (the vendored bundle); from jsDelivr it is a
+// separate module that stays shared. Upgrade by importing the web build of onnxruntime-web fresh too.
+let transformersGeneration = 0;
+
 // Transformers.js from the site's vendor/transformers/ when the build put it there, else from jsDelivr.
 function loadTransformers() {
   transformersModule ??= (async () => {
+    const fresh = transformersGeneration ? `?fresh=${transformersGeneration}` : '';
     const root = siteRoot();
     if (root) {
       const base = `${root}vendor/transformers/`;
       let transformers = null;
       try {
-        transformers = await import(`${base}transformers.min.js`);
+        transformers = await import(`${base}transformers.min.js${fresh}`);
       } catch {
         // Not self-hosted: fall back to the CDN below.
       }
@@ -248,7 +255,7 @@ function loadTransformers() {
         return transformers;
       }
     }
-    return import(TRANSFORMERS_URL);
+    return import(`${TRANSFORMERS_URL}${fresh}`);
   })().catch((error) => {
     transformersModule = null;  // let the next call retry, e.g. after a network error
     throw error;
@@ -1348,6 +1355,10 @@ class BrowserRuntime {
     try {
       return await this.taskPipeline(...args);
     } catch (error) {
+      if (this.backend === 'webgpu' && isWebGPUFailure(error)) {
+        transformersModule = null;
+        transformersGeneration += 1;
+      }
       throw new Error(`${this.task} failed: ${String(error?.message ?? error)}`, { cause: error });
     }
   }
