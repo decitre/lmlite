@@ -1038,6 +1038,39 @@ describe('BrowserRuntime task pipelines', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
+  describe('image_size', () => {
+    const load = async (processor, config = {}) => {
+      const { pipeline } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
+      pipeline.mockReset();
+      const detector = Object.assign(vi.fn(async () => []), { processor });
+      pipeline.mockResolvedValue(detector);
+      const runtime = new BrowserRuntime({ task: 'object-detection', task_model: 'org/d', ...config });
+      await runtime.init();
+      return detector;
+    };
+
+    it('sets the shorter side, and keeps the ratio of the longest edge', async () => {
+      const detector = await load({ size: { shortest_edge: 800, longest_edge: 1333 } }, { image_size: 480 });
+      expect(detector.processor.size).toEqual({ shortest_edge: 480, longest_edge: 800 });
+    });
+
+    it('finds the processor inside the pipeline\'s image processor', async () => {
+      const detector = await load({ image_processor: { size: { shortest_edge: 256 } } }, { image_size: 128 });
+      expect(detector.processor.image_processor.size).toEqual({ shortest_edge: 128 });
+    });
+
+    it('leaves the size of the model alone without the option', async () => {
+      const detector = await load({ size: { shortest_edge: 800, longest_edge: 1333 } });
+      expect(detector.processor.size).toEqual({ shortest_edge: 800, longest_edge: 1333 });
+    });
+
+    it('says when the model\'s processor does not resize by the shorter side', async () => {
+      await expect(load({ size: { height: 224, width: 224 } }, { image_size: 480 }))
+        .rejects.toThrow('image_size is not supported for object-detection');
+      await expect(load(undefined, { image_size: 480 })).rejects.toThrow('image_size is not supported');
+    });
+  });
+
   it('does not try a larger dtype after an out-of-memory error', async () => {
     const { pipeline } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
     pipeline.mockReset();
