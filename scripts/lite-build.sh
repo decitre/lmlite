@@ -100,8 +100,8 @@ JL_FORGE_CACHE="${JL_FORGE_CACHE:-$HOME/.cache/jl-forge}"
 # Download the Transformers.js version lmlite.js pins, and the onnxruntime-web files it loads, for self-hosting.
 TRANSFORMERS_VERSION=$(sed -n "s/^const TRANSFORMERS_VERSION = '\(.*\)';$/\1/p" "$ROOT_DIR/src/lmlite/lmlite.js")
 TRANSFORMERS_DIR="$JL_FORGE_CACHE/lmlite-transformers/$TRANSFORMERS_VERSION"
-# .complete-2: caches from before ort.webgpu.min.mjs was added are downloaded again.
-if [ ! -f "$TRANSFORMERS_DIR/.complete-2" ]; then
+# .complete-3: caches from before the memory patch below are downloaded again (.complete-2: before ort.webgpu.min.mjs).
+if [ ! -f "$TRANSFORMERS_DIR/.complete-3" ]; then
   printf "${YELLOW}Download Transformers.js $TRANSFORMERS_VERSION${NC}\n"
   rm -rf "$TRANSFORMERS_DIR"
   mkdir -p "$TRANSFORMERS_DIR"
@@ -121,7 +121,23 @@ if [ ! -f "$TRANSFORMERS_DIR/.complete-2" ]; then
       ort-wasm-simd-threaded.mjs ort-wasm-simd-threaded.wasm; do
     curl -fsSL -o "$TRANSFORMERS_DIR/$file" "$npm_url/onnxruntime-web@$ort_version/dist/$file"
   done
-  touch "$TRANSFORMERS_DIR/.complete-2"
+  # iOS and iPadOS Safari allow a shared WebAssembly memory of at most 1 GB, and the glue asks for a 4 GB maximum:
+  # "RangeError: Out of memory" for any model (#45). The module accepts any maximum up to 4 GB, so try 4, 2, 1 GB and
+  # 512 MB. The build stops if onnxruntime-web changed the line, so that the patch cannot be dropped unnoticed.
+  for file in ort-wasm-simd-threaded.asyncify.mjs ort-wasm-simd-threaded.mjs; do
+    $PYTHON_CMD - "$TRANSFORMERS_DIR/$file" <<'PY' || exit 1
+import sys
+path = sys.argv[1]
+old = "new WebAssembly.Memory({initial:256,maximum:65536,shared:!0})"
+new = ("(()=>{for(const m of[65536,32768,16384,8192]){try{return new WebAssembly.Memory({initial:256,maximum:m,shared:!0})}"
+       "catch(e){if(m===8192)throw e}}})()")
+text = open(path).read()
+if text.count(old) != 1:
+    sys.exit(f"{path}: the shared memory line of onnxruntime-web is not as expected, so it cannot be patched (#45)")
+open(path, "w").write(text.replace(old, new))
+PY
+  done
+  touch "$TRANSFORMERS_DIR/.complete-3"
 fi
 
 # Added to the built site, not its contents: xeus would otherwise pack them into the kernel's mounted files.
