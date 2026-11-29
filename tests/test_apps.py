@@ -34,9 +34,11 @@ class FakePipeline:
 async def run_app(monkeypatch, name, result, fails_on=("webgpu",), empty=None, empty_on=()):
     """Run the app's cell with a fake `pipeline`, and return its namespace and the backends the app asked for."""
     asked = []
+    sizes = []
 
-    async def pipeline(task, model, backend, quiet):
+    async def pipeline(task, model, backend, quiet, image_size=None):
         asked.append(backend)
+        sizes.append(image_size)
         return FakePipeline(backend, result, fails_on, empty, empty_on)
 
     monkeypatch.setattr(lmlite, "pipeline", pipeline)
@@ -48,6 +50,7 @@ async def run_app(monkeypatch, name, result, fails_on=("webgpu",), empty=None, e
     done = eval(code, namespace)  # noqa: S307 - the notebook's own cell
     if inspect.isawaitable(done):
         await done
+    namespace["asked_sizes"] = sizes  # what each load asked for as image_size
     return namespace, asked
 
 
@@ -67,6 +70,7 @@ async def test_the_camera_app_retries_a_failed_webgpu_run_on_wasm_and_says_so(mo
     assert asked == ["webgpu", "wasm"]
     assert namespace["status"].value.startswith("Found: cat 0.90 (wasm after webgpu failed, ")
     assert namespace["swapped"] == "failed to call OrtRun(): shader"
+    assert namespace["asked_sizes"] == [480, 480]  # DETR's own 800 px would scale a 640 x 480 photo up (#126)
     await namespace["detect"](jpeg.getvalue())  # later photos stay on WASM, with no new retry
     assert asked == ["webgpu", "wasm"]
 
