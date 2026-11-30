@@ -72,14 +72,17 @@ def space(tmp_path_factory):
 
 def test_the_space_sets_up_isolation_and_leaves_out_the_speech_app(space):
     base, values, headers = space
-    assert values["sdk"] == "static" and values["app_file"] == "voici/render/camera-objects.html"
+    # A Static Space serves relative to the directory of app_file: a nested one made every other file a 404 (the pilot).
+    assert values["sdk"] == "static" and values["app_file"] == "camera-objects.html"
     assert headers == {"cross-origin-embedder-policy": "require-corp", "cross-origin-opener-policy": "same-origin"}
+    entry = urllib.request.urlopen(f"{base}/{values['app_file']}").read().decode()
+    assert "url=voici/render/camera-objects.html" in entry  # it takes the visitor to the app
     with pytest.raises(urllib.error.HTTPError, match="404"):
         urllib.request.urlopen(f"{base}/voici/render/speak-french.html")
 
 
 def test_the_camera_app_runs_cross_origin_isolated(space, tmp_path):
-    base, values, _ = space
+    base, _, _ = space
     cats = tmp_path / "cats.mjpeg"
     cats.write_bytes(urllib.request.urlopen(CATS_URL).read())
     with sync_playwright() as playwright:
@@ -89,7 +92,7 @@ def test_the_camera_app_runs_cross_origin_isolated(space, tmp_path):
         page = context.new_page()
         page.set_default_timeout(480000)
         try:
-            page.goto(f"{base}/{values['app_file']}", wait_until="domcontentloaded")
+            page.goto(f"{base}/voici/render/camera-objects.html", wait_until="domcontentloaded")
             isolated = page.evaluate("self.crossOriginIsolated")
             page.wait_for_function(
                 "[...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Take a shot' && !b.disabled)"

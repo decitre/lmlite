@@ -31,7 +31,7 @@ emoji: 📷
 colorFrom: blue
 colorTo: indigo
 sdk: static
-app_file: voici/render/camera-objects.html
+app_file: camera-objects.html
 pinned: false
 custom_headers:
   cross-origin-embedder-policy: require-corp
@@ -43,5 +43,14 @@ your browser: the photo never leaves the page. Built with [lmLite](https://githu
 learning from Python.
 
 This copy is served with the COOP and COEP headers, so that WebAssembly can use several threads.
+EOF
+# A Static Space serves relative to the directory of app_file, so the entry file is at the top of the folder and takes
+# the visitor to the app (a nested app_file made every other file a 404).
+cat > "$OUT/camera-objects.html" <<'EOF'
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="refresh" content="0; url=voici/render/camera-objects.html">
+<title>lmLite camera objects</title>
+<a href="voici/render/camera-objects.html">Open the camera app</a>
 EOF
 echo "Space folder written to $OUT"
