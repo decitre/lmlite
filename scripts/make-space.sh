@@ -36,6 +36,7 @@ pinned: false
 custom_headers:
   cross-origin-embedder-policy: require-corp
   cross-origin-opener-policy: same-origin
+  cross-origin-resource-policy: cross-origin
 ---
 
 Take a photo with the camera and an object-detection model (DETR-ResNet-50) names what is in it. The model runs in

@@ -74,7 +74,13 @@ def test_the_space_sets_up_isolation_and_leaves_out_the_speech_app(space):
     base, values, headers = space
     # A Static Space serves relative to the directory of app_file: a nested one made every other file a 404 (the pilot).
     assert values["sdk"] == "static" and values["app_file"] == "camera-objects.html"
-    assert headers == {"cross-origin-embedder-policy": "require-corp", "cross-origin-opener-policy": "same-origin"}
+    # The CORP header too: the Space page on huggingface.co is itself isolated, and it refuses to embed a document that
+    # does not send it (a blank app in Chromium and Firefox on the first upload).
+    assert headers == {
+        "cross-origin-embedder-policy": "require-corp",
+        "cross-origin-opener-policy": "same-origin",
+        "cross-origin-resource-policy": "cross-origin",
+    }
     entry = urllib.request.urlopen(f"{base}/{values['app_file']}").read().decode()
     assert "url=voici/render/camera-objects.html" in entry  # it takes the visitor to the app
     with pytest.raises(urllib.error.HTTPError, match="404"):
