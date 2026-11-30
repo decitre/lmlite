@@ -211,7 +211,14 @@ process_for_voici() {
     printf "${YELLOW}Install jupyter/xeus/voici packages:${NC}\n"
     $pip_cmd install "jl-forge[xeus]$JL_FORGE_VERSION" jupyter_server jupyterlab_server jupyterlite-core libarchive-c voici-core
 
-    cp "$APPS_DIR"/*.ipynb "$VOICI_WORKSPACE"
+    # VOICI_APPS="camera-objects" builds only those apps (the Hugging Face Space has no speech app: its voice is
+    # non-commercial). The folder is cleared first: it is kept between builds.
+    rm -f "$VOICI_WORKSPACE"/*.ipynb
+    if [ -n "${VOICI_APPS:-}" ]; then
+      for app in $VOICI_APPS; do cp "$APPS_DIR/$app.ipynb" "$VOICI_WORKSPACE"; done
+    else
+      cp "$APPS_DIR"/*.ipynb "$VOICI_WORKSPACE"
+    fi
 
     printf "${YELLOW}Create xeus-python environment${NC}\n"
     local xeus_cache="$JL_FORGE_CACHE/xeus-$(date +%Y-%m)"

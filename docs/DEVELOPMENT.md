@@ -162,6 +162,21 @@ The site build also writes `vendor/transformers/version.txt`, a hash of the vend
 
 The opt-in `image-size-smoke` task loads the real DETR (43 MB) with and without `image_size=480` on the two-cats photo and checks the same objects in under 70% of the time (about 2.7x faster on an Apple M-series Mac).
 
+## The camera app as a Hugging Face Space (pilot, #86)
+
+GitHub Pages cannot send the `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy` headers, so the apps run without cross-origin isolation and WebAssembly stays single-threaded. A Hugging Face **Static Space** can send them (`custom_headers` in its `README.md`; only COEP, COOP and CORP are allowed, so not `Cache-Control`). Served with them, the camera app in headless Chromium on a 12-core Mac took 0.58 to 0.66 s per photo instead of 1.88 to 1.94 s (about 3x), with the same objects found and `self.crossOriginIsolated` true. That is a desktop with many cores: a phone has fewer, and ONNX Runtime's thread count depends on them, so the gain there is not known.
+
+To make the folder (the speech app is left out: its voice, MMS-TTS, is non-commercial):
+
+```
+VOICI_APPS=camera-objects LITE_SITES=voici bash scripts/lite-build.sh
+bash scripts/make-space.sh build/space
+```
+
+`build/space` is the apps site (about 170 MB) and a `README.md` with `sdk: static`, `app_file: voici/render/camera-objects.html` and the two headers. Create a Space of type Static on Hugging Face, upload the folder (`hf upload <user>/<space> build/space . --repo-type space`), then open the **direct URL** of the Space (`https://<user>-<space>.hf.space/`) rather than the Space page, which embeds it in a frame. To check, take a photo with Debug ticked and read `self.crossOriginIsolated` in the browser console; compare the detection time with the GitHub Pages app on the same device. Record the browser, the permission behaviour and the time on a phone in #86.
+
+The opt-in `space-smoke` task (`pixi run space-smoke`, after the camera-only build) serves that folder with the headers its `README.md` names and checks that the page is cross-origin isolated, that the app finds the objects, and that the speech app is not in the folder. Not checked without a Space: that Hugging Face sends the headers, the camera inside the embedded frame, other browsers, and phones.
+
 The opt-in `onnx-map-smoke` task runs `OnnxModel.map()` through the real bridge: a lazy generator with a wrong-dtype input returned in its place (`on_error="return"`), results equal to one `run()` per input, progress, and cancelling, in Pyodide on WASM and WebGPU and (with `pixi run -e xeus-site onnx-map-smoke`) in xeus-python.
 
 The opt-in `lab-smoke` task (`pixi run -e xeus-site lab-smoke`, needs network access) opens notebooks in the real JupyterLab UI of the xeus-python site, which is what a reader gets and what the REPL-page kernel tests do not cover. It runs all cells of the image-outputs, speech and microphone notebooks and checks what is on the page: every `<img>` decoded, the audio players decode, the `anywidget` recorder renders and records from a fake microphone, no error output. It runs in Chromium and in Firefox (Playwright's build, 155.0 when this was written). In Firefox it blocks service workers: JupyterLite's service worker answers every cross-origin GET itself with `fetch(request)`, and in that Firefox build a kernel's download of a model from huggingface.co then never completes (`LLM.tokenizer`, `LLM.pipeline` hang; the same fetch works with service workers blocked, in Chromium, and in a plain worker without JupyterLite). That has not been checked in a stock Firefox, where speech to text is reported to work, so it may be a property of the test build. Safari is not covered.
