@@ -7,6 +7,8 @@ An app is a notebook that [Voici](https://github.com/voila-dashboards/voici) ren
 
 They are published at `https://decitre.github.io/lmlite/apps/voici/render/camera-objects.html` and `.../speak-french.html`.
 
+`camera-objects` is also a Hugging Face Static Space, `https://huggingface.co/spaces/decitre/lmlite-camera-objects` (direct URL: `https://decitre-lmlite-camera-objects.static.hf.space/`). The Space sends the COOP, COEP and CORP headers, which GitHub Pages cannot, so the page is cross-origin isolated and WebAssembly can use several threads. It runs in the browser, as on GitHub Pages: the photo never leaves the page, and the model (`Xenova/detr-resnet-50`, Apache-2.0) is downloaded from the Hugging Face Hub by the visitor's browser. The speech app is not on the Space (its voice is non-commercial). Tested in headless Chromium on a Mac, on the Space page and on the direct URL, with a fake camera: the app loads, takes the photo and finds the objects in 0.6 s against 1.9 s on GitHub Pages, and the frame is isolated. Not tested: phones, a stock Firefox, Safari, the iPad, a real camera or a microphone. How the folder is made and the settings it needs are in [DEVELOPMENT.md](../DEVELOPMENT.md#the-camera-app-as-a-hugging-face-space-pilot-86).
+
 ## Build them
 
 `scripts/lite-build.sh` builds the apps as a site of their own, `workspace/public/apps`, with a xeus-python kernel and `jl-forge`. They are not part of the Lab site because `voici-core` holds `jupyterlite-core` at 0.7, and the Lab sites use 0.8 (see jl-forge's [Voici guide](https://github.com/decitre/jl-forge/blob/main/docs/VOICI.md)). To build only the apps while you work on one:
