@@ -125,6 +125,7 @@ def test_camera_app_shows_the_camera_then_the_objects_with_a_retry_button(site, 
     assert "cat 1.00" in text and "couch" in text  # the objects, from the photo of the two cats
     assert re.search(r"\((wasm|webgpu), \d+\.\d s\)", text)  # the backend and the time of the detection
     assert "strongest:" in text and "browser:" in text and "adapter:" in text and "camera:" in text  # the Debug box
+    assert "isolated: False, cores: " in text  # GitHub Pages is not cross-origin isolated: one thread
     vendored = [url for url in requests if "/vendor/transformers/" in url and not url.endswith("version.txt")]
     assert any(url.endswith("version.txt") for url in requests) and vendored
     assert all("rev=" in url for url in vendored), vendored  # a changed file is not served from the browser's cache

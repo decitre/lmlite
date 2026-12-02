@@ -103,6 +103,7 @@ def test_the_camera_app_runs_cross_origin_isolated(space, tmp_path):
             page.wait_for_function(
                 "[...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Take a shot' && !b.disabled)"
             )
+            page.get_by_label("Debug").check()
             page.get_by_role("button", name="Take a shot", exact=True).click()
             page.get_by_role("button", name="Retry", exact=True).wait_for()
             text = page.inner_text("body")
@@ -111,3 +112,4 @@ def test_the_camera_app_runs_cross_origin_isolated(space, tmp_path):
 
     assert isolated is True  # without it, WebAssembly cannot use threads
     assert "cat 1.00" in text and "couch" in text  # the objects, from the photo of the two cats
+    assert "isolated: True, cores: " in text  # the Debug box says so too, for a phone where there is no console
