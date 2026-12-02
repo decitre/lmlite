@@ -197,7 +197,14 @@ hf upload <user>/<space> build/playground . --repo-type space --commit-message "
 - **Updating from a revision.** The script writes `REVISION` into the folder (the commit it was built from, and a line if the tree had uncommitted changes). To update the Space, check out the commit, rebuild, make the folder and run `hf upload` as above, with the short revision in the commit message; `hf upload` sends only the files that changed.
 - **The entry file is at the top of the folder,** because a Static Space serves relative to the directory of `app_file` (see the camera app above).
 
-The opt-in `playground-smoke` task (`pixi run playground-smoke`, after the two builds) serves the folder with the headers its `README.md` names, and for each kernel opens `ch18_tokenizers.ipynb` in the real JupyterLab UI, checks that the page is cross-origin isolated, and runs the notebook (a package import, downloads from the Hub, and the kernel's worker), in headless Chromium. Not covered without a Space: that Hugging Face sends the headers, the Space page that embeds the app in a frame, and other browsers. Not run: a notebook that loads a language model, and phones.
+The opt-in `playground-smoke` task (`pixi run playground-smoke`, after the two builds) serves the folder with the headers its `README.md` names, and for each kernel opens `ch18_tokenizers.ipynb` in the real JupyterLab UI, checks that the page is cross-origin isolated, and runs the notebook (a package import, downloads from the Hub, and the kernel's worker), in headless Chromium. The pilot Space is `decitre/lmlite-playground` (https://huggingface.co/spaces/decitre/lmlite-playground, direct URL https://decitre-lmlite-playground.static.hf.space/), uploaded from the folder this script wrote (about 1800 files). Hugging Face sends all three headers. Tested on it in headless Chromium:
+
+- **xeus-python on the direct URL:** `ch18_tokenizers.ipynb` runs all its cells in 23 s, the page isolated.
+- **The Space page that embeds it:** `ch01_demo.ipynb` opens in the frame with the xeus-python kernel, the frame is isolated, and the first code cell runs (13 s).
+- **Pyodide on the direct URL:** the notebook runs correctly, but only if it is given time. The kernel reports idle as soon as the page loads, and a Run All pressed then ran nothing: all 7 cells stayed `[ ]:` for two minutes, with no error. After waiting about 75 s, Run All ran all 7 cells in 10 s. The local test passed because the page loads quickly there. Whether GitHub Pages does the same was not tested.
+- **Which to start with:** xeus-python, as [RUNTIME.md](RUNTIME.md) already recommends, with the Pyodide link as the second choice.
+
+Not covered: other browsers, phones, a notebook that loads a language model (`ch01_demo` loads DistilGPT-2 and MiniLM), and the Lab interface on a phone.
 
 The opt-in `onnx-map-smoke` task runs `OnnxModel.map()` through the real bridge: a lazy generator with a wrong-dtype input returned in its place (`on_error="return"`), results equal to one `run()` per input, progress, and cancelling, in Pyodide on WASM and WebGPU and (with `pixi run -e xeus-site onnx-map-smoke`) in xeus-python.
 
