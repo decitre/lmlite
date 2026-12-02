@@ -2,6 +2,8 @@
 
 Learn by doing: each notebook runs in your browser without installing anything, and the chapters build on one another. Run a notebook in order, in a fresh kernel.
 
+The notebooks are also on a [Hugging Face Space](https://huggingface.co/spaces/decitre/lmlite-playground), which sends the headers that let WebAssembly use several threads. It is updated by hand and can lag this site; start with its xeus-python kernel: there the Pyodide kernel needed about a minute before Run All did anything (not tested on this site).
+
 - **[Basic demo](https://decitre.github.io/lmlite/xeus/lab/index.html?path=ch01_demo.ipynb)** — Text generation, embeddings, classification, and similarity search.
 - **[Tool calling](https://decitre.github.io/lmlite/xeus/lab/index.html?path=ch06_tool-calling.ipynb)** — Let a small model (Qwen2.5-0.5B-Instruct, WASM) choose between Python functions with `ToolRunner`: every reply is validated before a tool runs, and a scripted model shows how invalid replies, the step limit and the recorded steps behave.
 - **[Streaming chat](https://decitre.github.io/lmlite/xeus/lab/index.html?path=ch07_streaming.ipynb)** — Print a chat answer as it is generated, stop early with `break`, and cancel a running generation with `cancel()`, using SmolLM2-135M-Instruct (WASM).
