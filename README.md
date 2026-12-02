@@ -18,7 +18,7 @@
 
 Package version: `0.16.0`
 
-**Browser machine learning from Python** — run language models, embeddings, vision, speech and bare ONNX models entirely in your browser, and reach the microphone and camera, from a Python kernel in JupyterLite (or headless, with onnxruntime).
+**Browser machine learning from Python** — run language models, embeddings, vision, speech and bare ONNX models entirely in your browser from a Python kernel in JupyterLite.
 
 **Try it, nothing to install:** [xeus-python][xeus-url] (recommended) or [Pyodide][pyodide-url]. [Documentation][docs-url] · [All notebooks](https://decitre.github.io/lmlite/tutorials/index.html)
 
