@@ -81,7 +81,7 @@ Extras: `images` (NumPy and Pillow), `audio` and `camera` (the widgets), `native
 
 [All the notebooks](https://decitre.github.io/lmlite/tutorials/index.html), from the first demo to a retrieval-augmented chat, are listed in the documentation.
 
-**Apps**, built with Voici: [what is in front of the camera?](https://decitre.github.io/lmlite/apps/voici/render/camera-objects.html) and [say it in English, hear it in French](https://decitre.github.io/lmlite/apps/voici/render/speak-french.html). The camera app is also a [Hugging Face Space](https://huggingface.co/spaces/decitre/lmlite-camera-objects), which sends the headers that let WebAssembly use several threads (a pilot: about 3 times faster on a 12-core Mac, not measured on a phone).
+**Apps**, built with Voici: [what is in front of the camera?](https://decitre.github.io/lmlite/apps/voici/render/camera-objects.html) and [say it in English, hear it in French](https://decitre.github.io/lmlite/apps/voici/render/speak-french.html). The camera app is also a [Hugging Face Space](https://huggingface.co/spaces/decitre/lmlite-camera-objects), which sends the headers that let WebAssembly use several threads (a pilot: about 3 times faster on a 12-core Mac and on a Galaxy S20 FE).
 
 ## Documentation
 
