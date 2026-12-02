@@ -20,7 +20,7 @@ Package version: `0.16.0`
 
 **Browser machine learning from Python** — run language models, embeddings, vision, speech and bare ONNX models entirely in your browser, and reach the microphone and camera, from a Python kernel in JupyterLite (or headless, with onnxruntime).
 
-**Try it, nothing to install:** [xeus-python][xeus-url] (recommended) or [Pyodide][pyodide-url]. [Documentation][docs-url] · [All notebooks](https://decitre.github.io/lmlite/tutorials/index.html)
+**Try it, nothing to install:** [xeus-python][xeus-url] (recommended) or [Pyodide][pyodide-url]. [Documentation][docs-url] · [All notebooks](https://decitre.github.io/lmlite/tutorials/index.html). The playground is also a [Hugging Face Space](https://huggingface.co/spaces/decitre/lmlite-playground), served with the headers that let WebAssembly use several threads. It is updated by hand, so it can lag this site, and its notebook speed is not measured; start with its xeus-python kernel: on the Space the Pyodide kernel needed about a minute before Run All did anything (not tested on this site).
 
 ## Quick start
 
