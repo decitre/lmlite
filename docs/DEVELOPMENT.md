@@ -177,6 +177,23 @@ bash scripts/make-space.sh build/space
 
 The opt-in `space-smoke` task (`pixi run space-smoke`, after the camera-only build) serves that folder with the headers its `README.md` names and checks that the page is cross-origin isolated, that the app finds the objects, and that the speech app is not in the folder. The pilot Space is `decitre/lmlite-camera-objects` (https://huggingface.co/spaces/decitre/lmlite-camera-objects). Hugging Face does send both headers (`curl -I` shows them on every response), and the app ran on it in headless Chromium on a 12-core Mac: isolated, no failed request, the same objects, 0.60 to 0.67 s per photo against about 1.9 s without the headers. On the Space page that embeds it, the app renders in Chromium and the frame is cross-origin isolated. Playwright's Firefox does not get past "Starting up kernel" on the Space page or on its direct URL, nor on GitHub Pages: that is the service-worker problem described above, and with service workers blocked the direct URL of the Space is ready. Not checked: a stock Firefox or Safari, the camera inside the embedded frame, and phones.
 
+## The playground as a Hugging Face Space (#87)
+
+The same idea as the camera app's Space, for the JupyterLite playground: the two Lab sites (xeus-python and Pyodide) with their notebooks, served with the COOP, COEP and CORP headers that GitHub Pages cannot send, so that WebAssembly can use several threads. The entry page opens `ch01_demo.ipynb` with the xeus-python kernel, with a link to the same notebook on Pyodide.
+
+```
+LITE_SITES="xeus pyodide" bash scripts/lite-build.sh
+bash scripts/make-playground-space.sh build/playground
+hf upload <user>/<space> build/playground . --repo-type space --commit-message "lmLite <short revision>"
+```
+
+- **No bundled models.** Build without `BUNDLE_MODELS`: several tested models are non-commercial (see [MODELS.md](MODELS.md)), and the script refuses a site that has them. The notebooks download their models from the Hugging Face Hub in the visitor's browser, as on GitHub Pages; the Space README says some have non-commercial licences.
+- **The size** is about 215 MB of site (xeus-python 173 MB, Pyodide 42 MB) in about 1800 files.
+- **Updating from a revision.** The script writes `REVISION` into the folder (the commit it was built from, and a line if the tree had uncommitted changes). To update the Space, check out the commit, rebuild, make the folder and run `hf upload` as above, with the short revision in the commit message; `hf upload` sends only the files that changed.
+- **The entry file is at the top of the folder,** because a Static Space serves relative to the directory of `app_file` (see the camera app above).
+
+The opt-in `playground-smoke` task (`pixi run playground-smoke`, after the two builds) serves the folder with the headers its `README.md` names, and for each kernel opens `ch18_tokenizers.ipynb` in the real JupyterLab UI, checks that the page is cross-origin isolated, and runs the notebook (a package import, downloads from the Hub, and the kernel's worker), in headless Chromium. Not covered without a Space: that Hugging Face sends the headers, the Space page that embeds the app in a frame, and other browsers. Not run: a notebook that loads a language model, and phones.
+
 The opt-in `onnx-map-smoke` task runs `OnnxModel.map()` through the real bridge: a lazy generator with a wrong-dtype input returned in its place (`on_error="return"`), results equal to one `run()` per input, progress, and cancelling, in Pyodide on WASM and WebGPU and (with `pixi run -e xeus-site onnx-map-smoke`) in xeus-python.
 
 The opt-in `lab-smoke` task (`pixi run -e xeus-site lab-smoke`, needs network access) opens notebooks in the real JupyterLab UI of the xeus-python site, which is what a reader gets and what the REPL-page kernel tests do not cover. It runs all cells of the image-outputs, speech and microphone notebooks and checks what is on the page: every `<img>` decoded, the audio players decode, the `anywidget` recorder renders and records from a fake microphone, no error output. It runs in Chromium and in Firefox (Playwright's build, 155.0 when this was written). In Firefox it blocks service workers: JupyterLite's service worker answers every cross-origin GET itself with `fetch(request)`, and in that Firefox build a kernel's download of a model from huggingface.co then never completes (`LLM.tokenizer`, `LLM.pipeline` hang; the same fetch works with service workers blocked, in Chromium, and in a plain worker without JupyterLite). That has not been checked in a stock Firefox, where speech to text is reported to work, so it may be a property of the test build. Safari is not covered.
