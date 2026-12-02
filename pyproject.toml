@@ -246,6 +246,7 @@ backend-fallback-smoke = "pytest tests/browser/test_backend_fallback.py -m brows
 wasm-memory-smoke = "pytest tests/browser/test_wasm_memory.py -m browser -v"
 image-size-smoke = "pytest tests/browser/test_image_size.py -m browser -v"
 space-smoke = "pytest tests/browser/test_space.py -m browser -v"
+playground-smoke = "pytest tests/browser/test_space_playground.py -m browser -v"
 voici-smoke = "pytest tests/browser/test_voici_apps.py -m browser -v"
 vision-notebook-smoke = "pytest tests/browser/test_vision_notebook.py -m browser -v"
 image-output-smoke = "pytest tests/browser/test_image_outputs.py -m browser -v"
