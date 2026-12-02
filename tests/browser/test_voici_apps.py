@@ -166,5 +166,6 @@ def test_translator_app_records_then_gives_the_french_text_and_voice_with_a_retr
     assert "English:" in text and "French:" in text and "pays" in text  # "country", in the French sentence
     assert re.search(r"whisper-tiny\.en on (wasm|webgpu): \d+\.\d s", text) and "mms-tts-fra on" in text  # per step
     assert "heard:" in text and "browser:" in text and "recording:" in text  # the Debug box
+    assert "isolated: False, cores: " in text  # GitHub Pages is not cross-origin isolated
     assert len(voice) == 1 and voice[0]["error"] is None and voice[0]["duration"] > 4
     assert cleared  # Retry starts again
