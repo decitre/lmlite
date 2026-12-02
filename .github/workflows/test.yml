@@ -211,6 +211,13 @@ jobs:
       pages: write
       id-token: write
 
+    # One deployment at a time: when two merges come close together, the second deployment waits for the first instead
+    # of failing with "Deployment request failed ... due to in progress deployment". A newer waiting deployment replaces
+    # an older waiting one (the older run shows as cancelled), so the latest commit is the one that is published.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
