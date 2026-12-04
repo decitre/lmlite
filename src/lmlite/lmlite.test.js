@@ -305,6 +305,57 @@ describe('BrowserRuntime Constructor', () => {
   });
 });
 
+describe('generation dtype order by device', () => {
+  const start = async (config) => {
+    vi.resetModules();
+    await import('./lmlite.js');
+    const { pipeline } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
+    pipeline.mockReset();
+    const runtime = new globalThis.lmLite.BrowserRuntime({ generator_model: 'org/g', ...config });
+    return { pipeline, runtime };
+  };
+  const generator = () => Object.assign(vi.fn(), { model: {} });
+  const dtypes = (pipeline) => pipeline.mock.calls.map(([, , options]) => `${options.device}:${options.dtype}`);
+
+  it('tries q4 first on webgpu and q8 first on wasm', async () => {
+    for (const [backend, first] of [['webgpu', 'webgpu:q4'], ['wasm', 'wasm:q8']]) {
+      const { pipeline, runtime } = await start({ backend });
+      pipeline.mockResolvedValue(generator());
+      await runtime.init();
+      expect(dtypes(pipeline)[0]).toBe(first);
+    }
+  });
+
+  it('starts again from q8 when WebGPU is given up for WASM, and keeps a pinned dtype', async () => {
+    let { pipeline, runtime } = await start({ backend: 'webgpu' });
+    pipeline.mockRejectedValueOnce(new Error('Too many storage buffers in shader')).mockResolvedValue(generator());
+    await runtime.init();
+    expect(dtypes(pipeline)).toEqual(['webgpu:q4', 'wasm:q8']);
+
+    ({ pipeline, runtime } = await start({ backend: 'webgpu', dtype: 'q4' }));
+    pipeline.mockRejectedValueOnce(new Error('Too many storage buffers in shader')).mockResolvedValue(generator());
+    await runtime.init();
+    expect(dtypes(pipeline)).toEqual(['webgpu:q4', 'wasm:q4']);
+  });
+
+  it('moves from the default q4 to q8 on a memory error, but not from a pinned dtype', async () => {
+    let { pipeline, runtime } = await start({ backend: 'webgpu' });
+    pipeline.mockRejectedValueOnce(new Error('std::bad_alloc')).mockResolvedValue(generator());
+    await runtime.init();
+    expect(dtypes(pipeline)).toEqual(['webgpu:q4', 'webgpu:q8']);
+
+    ({ pipeline, runtime } = await start({ backend: 'webgpu', dtype: 'q4' }));
+    pipeline.mockRejectedValue(new Error('std::bad_alloc'));
+    await expect(runtime.init()).rejects.toThrow('bad_alloc');
+    expect(dtypes(pipeline)).toEqual(['webgpu:q4']);
+
+    ({ pipeline, runtime } = await start({ backend: 'webgpu' }));
+    pipeline.mockRejectedValueOnce(new Error('std::bad_alloc')).mockRejectedValue(new Error('std::bad_alloc'));
+    await expect(runtime.init()).rejects.toThrow('bad_alloc');
+    expect(dtypes(pipeline)).toEqual(['webgpu:q4', 'webgpu:q8']);  // q8 failing is not followed by the larger int8
+  });
+});
+
 describe('BrowserRuntime dtype handling', () => {
   it('should honor explicit dtype override', async () => {
     const llm = new BrowserRuntime({ generator_model: 'gpt2', dtype: 'fp32' });
@@ -2181,6 +2232,13 @@ describe('getModelInfo()', () => {
     expect(info.files[1]).toEqual({ name: 'onnx/model_quantized.onnx', size: 1000, cached: flags[1] });
     expect(registry.is_pipeline_cached_files).toHaveBeenCalledWith(
       'text-generation', 'Xenova/gpt2', { revision: 'main', device: 'wasm', dtype: 'q8' });
+  });
+
+  it('picks q4 first for generation on webgpu, and q8 on wasm', async () => {
+    cachedFlags(false, false);
+    expect((await getModelInfo('gpt2', 'text-generation', 'webgpu')).dtype).toBe('q4');
+    expect((await getModelInfo('gpt2', 'text-generation', 'wasm')).dtype).toBe('q8');
+    expect((await getModelInfo('org/m', 'translation', 'webgpu')).dtype).toBe('q8');  // tasks keep the default order
   });
 
   it('keeps an explicit dtype and revision and skips dtype discovery', async () => {

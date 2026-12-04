@@ -7,7 +7,7 @@
 ```python
 llm = await LLM.create(
     generator_model="gpt2",           # or "distilgpt2", etc.
-    backend="wasm",                   # "wasm" or "webgpu"
+    backend="webgpu",                 # the default for LLM; "wasm" or "webgpu"
     backend_fallback=True,            # webgpu falls back to wasm when WebGPU is the problem (see below)
     dtype=None,                       # e.g. "fp32"
     dtype_fallbacks=None,             # retry order; takes precedence over dtype
@@ -63,7 +63,7 @@ Pass full Hugging Face IDs (e.g. `Xenova/gpt2`, `my-org/my-model`) for explicit 
 
 Model support depends on the current Transformers.js runtime and the ONNX/dtype files available for that model. If a model fails to load, check the Transformers.js WebGPU and dtype guides for compatible browser models.
 
-The fastest generation dtype depends on the backend: `q4` on WebGPU, `fp16` (or `q8` for files over 2 GB) on WASM, where `q4` is 4 to 8× slower than `q8`. The default fallback order starts with `q8`, the slowest WebGPU choice, so pass `dtype="q4"` with `backend="webgpu"`. Measurements are in [MODELS.md](../MODELS.md#generation-dtype-selection).
+The fastest generation dtype depends on the backend: `q4` on WebGPU, `fp16` (or `q8` for files over 2 GB) on WASM, where `q4` is 4 to 8× slower than `q8`. `LLM` defaults to `backend="webgpu"` and, without a `dtype`, tries `q4`, `q8`, `int8` and `fp32` there (`q8`, `int8` and `fp32` on WASM, which is also where a fallback from WebGPU starts again). The other classes default to `backend="wasm"`: the task pipelines measured no faster on WebGPU. A memory error on the default `q4` moves on to `q8`, since the `q4` file can be the larger; a pinned `dtype` fails as before. Measurements are in [MODELS.md](../MODELS.md#generation-dtype-selection).
 
 ### WebGPU fallback
 
@@ -77,7 +77,7 @@ The fastest generation dtype depends on the backend: `q4` on WebGPU, `fp16` (or 
 
 What it costs you:
 
-- **It can be much slower.** A pinned `dtype` stays pinned, so a `q4` model that fell back runs on WASM, where `q4` is 4 to 8 times slower than `q8`. Without a pinned `dtype` the default order (`q8`, `int8`, `fp32`) applies on both backends.
+- **It can be much slower.** A pinned `dtype` stays pinned, so a `q4` model that fell back runs on WASM, where `q4` is 4 to 8 times slower than `q8`. Without a pinned `dtype`, a fallback starts again from the order of the new backend: `q8`, `int8`, `fp32` on WASM, so a default `LLM` that tried `q4` on WebGPU ends on `q8`.
 - **A failure can take longer to show.** A model that fails on both backends loads twice, and the error you get is the WASM one, followed by the WebGPU one.
 - **The backend can differ from what you asked for.** Read `llm.backend` (`Embedder.backend` for the embedding device, `OnnxModel.model_info()["backend"]`) and `backend_fallback_reason`. A message is printed when loading ends, unless `quiet=True`. Pass `backend_fallback=False` for benchmarks, for proofs that inference ran on the GPU, and for parity checks.
 - **A second load can run a small device out of memory** if the failed session's WebGPU buffers are not freed in time (#45).

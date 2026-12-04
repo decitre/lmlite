@@ -168,7 +168,7 @@ Revisit it if a model with a permissive licence and a smaller footprint appears,
 
 The fastest dtype depends on the backend, and the two backends want opposite choices:
 
-- **WebGPU: use `q4`.** It is the fastest variant on every model measured (`q4f16`, where available, was as fast), 10 to 15× faster than `q8`. `q8` is the slowest WebGPU choice, slower than `q8` on WASM, yet it is first in the default fallback order: pass `dtype="q4"` with `backend="webgpu"`. Firefox cannot run 4-bit models on WebGPU (its 9-storage-buffer limit is one short of what the kernels need); use `fp16` there.
+- **WebGPU: use `q4`.** It is the fastest variant on every model measured (`q4f16`, where available, was as fast), 10 to 15× faster than `q8`. `q8` is the slowest WebGPU choice, slower than `q8` on WASM, so `LLM` (which defaults to `backend="webgpu"`) tries `q4` first there and `q8` first on WASM. Firefox cannot run 4-bit models on WebGPU (its 9-storage-buffer limit is one short of what the kernels need); use `fp16` there.
 - **WASM: avoid `q4`.** WASM 4-bit kernels are 4 to 8× slower than `q8` and 7 to 11× slower than `fp16`. Use `fp16` when the model's fp16 file is under 2 GB (it runs as fast as fp32 at half the download), otherwise `q8`, which is first in the default fallback order. A single file over 2 GB cannot load in a browser at all (`ArrayBuffer size exceeds the supported range`).
 
 <picture>
@@ -203,7 +203,7 @@ On an iPad (A16) in Safari, a shared WebAssembly memory was accepted at a 1 GB m
 | `q4` | 329 MB | WebGPU: `std::bad_alloc` |
 | `fp32` | 330 MB | WebGPU: `std::bad_alloc` |
 
-- **Pass a `dtype` whose file is small**, as above. The `q4` file of DistilGPT-2 is as large as `fp32`, so file sizes, not names, tell what fits. The default order (`q8`, `int8`, `fp32`) is a poor guess on WebGPU, and a memory error no longer moves on to the next, larger dtype.
+- **Pass a `dtype` whose file is small**, as above. The `q4` file of DistilGPT-2 is as large as `fp32`, so file sizes, not names, tell what fits. The default order on WebGPU is `q4`, `q8`, `int8`, `fp32`: a memory error on the default `q4` moves on to `q8` (which can be the smaller file), and not from `q8` to the larger `int8` or `fp32`. A pinned `dtype` fails as before.
 - **What lmLite does for such a browser.** The site builds (the demo and the apps) patch onnxruntime-web to ask for a smaller memory maximum (4, 2, 1 GB, then 512 MB) instead of 4 GB, without which it cannot start there. When the browser refuses a 2 GB shared memory, `lmlite.js` also creates sessions with weight packing off (`disable_prepacking`), which let DistilGPT-2 `q8` load in a 1 GB heap at the same speed. A package install that loads onnxruntime-web from jsDelivr gets the second change only: its 4 GB request is not patched.
 - **Not measured:** other models and other iPads, `fp16` and `q4f16` on WASM, and whether a device with more memory accepts a larger maximum.
 

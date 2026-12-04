@@ -60,6 +60,8 @@ const AUDIO_SAMPLING_RATE = 16000;
 
 // Dtype order tried when no dtype is configured (generation, classification and task pipelines).
 const DEFAULT_DTYPES = ['q8', 'int8', 'fp32'];
+// Generation on WebGPU: q4 is 10 to 15x faster than q8 there, and q8 is slower than q8 on WASM (docs/MODELS.md).
+const WEBGPU_GENERATION_DTYPES = ['q4', ...DEFAULT_DTYPES];
 
 // onnxruntime-web packs the weights of some operators when it creates a session, which needs a heap several times the
 // size of the model. A browser that refuses a shared WebAssembly memory above 1 GB (an iPad running Safari did, #45)
@@ -616,7 +618,10 @@ class BrowserRuntime {
       } catch (error) {
         const msg = String(error?.message ?? error);
         // Not out of memory: the next dtype is larger, so it cannot do better, and its error would hide this one.
-        if (!MEMORY_ERROR.test(msg) && this._isRecoverableDtypeError(msg)) {
+        // The exception is the default q4 first on WebGPU: its file can be larger than q8's (DistilGPT-2: 329 against
+        // 85 MB), so q8 may fit. shortcut: not run on an iPad, where #45 saw bad_alloc; check there if it is reported.
+        const smallerNext = MEMORY_ERROR.test(msg) && dtype === 'q4' && !this.dtype && !this.dtypeFallbacks;
+        if (smallerNext || (!MEMORY_ERROR.test(msg) && this._isRecoverableDtypeError(msg))) {
           console.warn(`dtype '${dtype}' not available for ${modelId}, trying next…`);
           lastError = error;
         } else {
@@ -707,7 +712,8 @@ class BrowserRuntime {
                 device,
                 ...sourceOptions(generatorModelId),
                 progress_callback: onProgress(generatorModelId)
-              }
+              },
+              device === 'webgpu' ? WEBGPU_GENERATION_DTYPES : DEFAULT_DTYPES  // a fallback to WASM starts again from q8
             );
             yieldBeforeEachStep(this.generator.model);
             console.log(`Model loaded successfully: ${this.generatorModel}`);
@@ -2116,9 +2122,10 @@ async function getModelInfo(modelName, task = null, backend = 'wasm', dtype = nu
     if (!info.dtype && info.task !== 'feature-extraction') {
       // Mirror _loadPipelineWithDtypeFallback; feature-extraction keeps the Transformers.js default.
       const available = await ModelRegistry.get_available_dtypes(modelId, { revision });
-      info.dtype = DEFAULT_DTYPES.find(d => available.includes(d)) ?? null;
+      const order = info.task === 'text-generation' && backend === 'webgpu' ? WEBGPU_GENERATION_DTYPES : DEFAULT_DTYPES;
+      info.dtype = order.find(d => available.includes(d)) ?? null;
       if (!info.dtype) {
-        throw new Error(`No ${DEFAULT_DTYPES.join(', ')} ONNX weights found for ${modelId}`);
+        throw new Error(`No ${order.join(', ')} ONNX weights found for ${modelId}`);
       }
     }
     const options = { revision, device: backend, ...(info.dtype ? { dtype: info.dtype } : {}) };

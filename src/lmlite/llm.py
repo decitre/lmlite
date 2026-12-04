@@ -161,6 +161,9 @@ class LLM(Session):
 
     # --- loading ---
 
+    # Generation is where WebGPU pays off (about 18x with q4); the task pipelines are no faster there, so they keep "wasm".
+    DEFAULTS = {**Session.DEFAULTS, "backend": "webgpu"}
+
     @classmethod
     async def create(cls, progress_callback=None, **overrides):
         """Load a generator model.
@@ -171,8 +174,9 @@ class LLM(Session):
         Args:
             generator_model: A Hugging Face model ID such as ``"HuggingFaceTB/SmolLM2-360M-Instruct"``, or a short name,
                 which gets the default ``Xenova/`` namespace.
-            backend: ``"wasm"`` (the default) or ``"webgpu"``; ``"native"`` runs onnxruntime outside a browser
-                (``pip install 'lmlite[native]'``).
+            backend: ``"webgpu"`` (the default) or ``"wasm"``; ``"native"`` runs onnxruntime outside a browser
+                (``pip install 'lmlite[native]'``). With the default, a browser that cannot run WebGPU uses ``"wasm"``
+                (see ``backend_fallback``); pass ``backend="wasm"`` to always use WebAssembly.
             backend_fallback: ``True`` (the default) loads on ``"wasm"`` when ``backend="webgpu"`` but the browser has no
                 WebGPU adapter, or the load fails for a reason specific to WebGPU (no adapter, a lost device, a shader or
                 buffer limit such as Firefox's "Too many storage buffers" for ``q4``). It says so when loading ends;
@@ -180,8 +184,9 @@ class LLM(Session):
                 pinned, so a ``q4`` model that fell back is slow on WASM. A network error, running out of memory or a
                 missing file does not fall back, since WASM would fail the same way. ``False`` fails instead; use it
                 when you measure or prove which backend ran.
-            dtype: The weights to load, such as ``"q4"`` or ``"fp32"``. By default the first of ``q8``, ``int8`` and
-                ``fp32`` that exists. On WebGPU ``"q4"`` is the fastest; see the model guide.
+            dtype: The weights to load, such as ``"q4"`` or ``"fp32"``. By default the first that exists of ``q4``,
+                ``q8``, ``int8`` and ``fp32`` on WebGPU, and of ``q8``, ``int8`` and ``fp32`` on WASM, where ``q4`` is
+                4 to 8 times slower; see the model guide.
             dtype_fallbacks: Dtypes to try in order; takes precedence over ``dtype``.
             max_new_tokens: How many tokens to generate at most (default 50).
             return_full_text: ``True`` (the default) makes ``generate()`` return the prompt followed by the

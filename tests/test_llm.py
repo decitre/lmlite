@@ -34,7 +34,10 @@ class TestLLMDefaults:
         assert LLM.DEFAULTS["generator_model"] is None
         assert LLM.DEFAULTS["embedding_model"] is None
         assert LLM.DEFAULTS["classification_model"] is None
-        assert LLM.DEFAULTS["backend"] == "wasm"
+        assert LLM.DEFAULTS["backend"] == "webgpu"  # generation only: the task pipelines are no faster there
+        from lmlite import Classifier, Embedder
+
+        assert Embedder.DEFAULTS["backend"] == Classifier.DEFAULTS["backend"] == "wasm"
         assert LLM.DEFAULTS["embedding_backend"] is None
         assert LLM.DEFAULTS["dtype"] is None
         assert LLM.DEFAULTS["dtype_fallbacks"] is None
