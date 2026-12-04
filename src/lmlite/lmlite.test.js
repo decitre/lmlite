@@ -1155,6 +1155,62 @@ describe('BrowserRuntime task pipelines', () => {
     });
   });
 
+  describe('embedding and classification on WebGPU', () => {
+    const start = async (config) => {
+      vi.resetModules();
+      await import('./lmlite.js');
+      const { pipeline } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
+      pipeline.mockReset();
+      pipeline.mockResolvedValueOnce(vi.fn()).mockResolvedValueOnce(vi.fn());
+      const runtime = new globalThis.lmLite.BrowserRuntime({ backend_fallback: true, ...config });
+      await runtime.init();
+      return { pipeline, runtime };
+    };
+    const broken = async () => { throw new Error('Failed to create a WebGPU compute pipeline'); };
+
+    it.each([
+      ['raises a WebGPU error', broken, 'compute pipeline'],
+      ['returns nothing', async () => ({ data: [] }), 'empty embedding'],
+    ])('retries embed() on WASM when the run %s', async (_, run, reason) => {
+      const { pipeline, runtime } = await start({ embedding_model: 'org/e', embedding_backend: 'webgpu' });
+      runtime.embedder = vi.fn(run);
+      pipeline.mockReset();
+      pipeline.mockResolvedValue(vi.fn(async () => ({ data: [1, 2] })));
+
+      expect(await runtime.embed('hi')).toEqual([1, 2]);
+      expect(pipeline).toHaveBeenCalledWith('feature-extraction', 'org/e', expect.objectContaining({ device: 'wasm' }));
+      expect(runtime.embeddingBackend).toBe('wasm');
+      expect(runtime.fallbackReason).toContain(reason);
+    });
+
+    it.each([
+      ['raises a WebGPU error', broken, 'compute pipeline'],
+      ['returns an empty list', async () => [], 'empty result'],
+    ])('retries classify() on WASM when the run %s', async (_, run, reason) => {
+      const { pipeline, runtime } = await start({ classification_model: 'org/c', backend: 'webgpu' });
+      runtime.classifier = vi.fn(run);
+      pipeline.mockReset();
+      pipeline.mockResolvedValue(vi.fn(async () => [{ label: 'POS', score: 1 }]));
+
+      expect(await runtime.classify('hi')).toEqual([{ label: 'POS', score: 1 }]);
+      expect(pipeline).toHaveBeenCalledWith('text-classification', 'org/c', expect.objectContaining({ device: 'wasm' }));
+      expect(runtime.backend).toBe('wasm');
+      expect(runtime.fallbackReason).toContain(reason);
+    });
+
+    it('does not retry on wasm, with backend_fallback false, or a failure that is not WebGPU\'s', async () => {
+      const { runtime } = await start({ classification_model: 'org/c', backend: 'webgpu', backend_fallback: false });
+      runtime.classifier = vi.fn(broken);
+      await expect(runtime.classify('hi')).rejects.toThrow('compute pipeline');
+      const gpu = (await start({ embedding_model: 'org/e', embedding_backend: 'webgpu' })).runtime;
+      gpu.embedder = vi.fn(async () => { throw new Error('a bad input'); });
+      await expect(gpu.embed('hi')).rejects.toThrow('a bad input');
+      const wasm = (await start({ embedding_model: 'org/e', embedding_backend: 'wasm' })).runtime;
+      wasm.embedder = vi.fn(async () => ({ data: [] }));
+      expect(await wasm.embed('hi')).toEqual([]);
+    });
+  });
+
   it('does not retry a result that has content, or with backend_fallback false', async () => {
     vi.resetModules();
     await import('./lmlite.js');
