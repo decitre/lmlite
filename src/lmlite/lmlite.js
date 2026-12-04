@@ -1644,9 +1644,11 @@ const TENSOR_ARRAYS = {
 };
 
 class OnnxModel {
-  constructor(session, info) {
+  // `reloadOnWasm`, when given, makes a WASM session of the same model for a WebGPU run that fails.
+  constructor(session, info, reloadOnWasm = null) {
     this.session = session;
     this.info = info;
+    this.reloadOnWasm = reloadOnWasm;
   }
 
   // JSON, so the description crosses both Python bridges.
@@ -1667,6 +1669,34 @@ class OnnxModel {
       const copy = new Uint8Array(buffers[i]);  // a fresh, aligned buffer
       feeds[name] = new ort.Tensor(dtype, new Array_(copy.buffer), dims);
     });
+    try {
+      return await this._execute(feeds);
+    } catch (error) {
+      // shortcut: only a raised WebGPU error is retried, not an empty output (a zero-size output can be right for a bare
+      // model); onnxruntime-web stays shared with the failed session, so the retry may fail there. Revisit if seen.
+      if (!this.reloadOnWasm || this.info.backend !== 'webgpu' || !isWebGPUFailure(error)) {
+        throw error;
+      }
+      const reason = String(error?.message ?? error);
+      console.warn(`WebGPU failed running the ONNX model, using WASM: ${reason}`);
+      try {
+        await this.session.release();
+      } catch {
+        // The failed session is gone either way; a release error must not hide the retry.
+      }
+      try {
+        this.session = await this.reloadOnWasm();
+        this.reloadOnWasm = null;
+        Object.assign(this.info, { backend: 'wasm', execution_provider: 'wasm', backend_fallback_reason: reason });
+        return await this._execute(feeds);
+      } catch (retryError) {
+        retryError.message = `${retryError.message} (WebGPU had failed first: ${reason})`;
+        throw retryError;
+      }
+    }
+  }
+
+  async _execute(feeds) {
     const results = await this.session.run(feeds);
     const described = [];
     const outputs = [];
@@ -1743,10 +1773,11 @@ async function fetchOnnxBytes(url, expected, useCache) {
 async function loadOnnxModel(source, backend = 'wasm', expectedSha256 = null, useCache = true, backendFallback = true) {
   const ort = await loadOrt();
   let loaded;
+  let kept = null;  // given bytes, kept only so that a WebGPU session can be rebuilt on WASM
   if (typeof source === 'string') {
     loaded = await fetchOnnxBytes(source, expectedSha256, useCache);
   } else {
-    const bytes = new Uint8Array(source);
+    const bytes = kept = new Uint8Array(source);
     loaded = { bytes, sha256: await sha256Hex(bytes), cache: null };
     if (expectedSha256 && loaded.sha256 !== expectedSha256) {
       throw new Error(`SHA-256 mismatch: expected ${expectedSha256}, got ${loaded.sha256}`);
@@ -1758,6 +1789,11 @@ async function loadOnnxModel(source, backend = 'wasm', expectedSha256 = null, us
     what: 'the ONNX model',
     load: (device) => ort.InferenceSession.create(loaded.bytes, { executionProviders: [device], ...(limitedHeap() ? PACKING_OFF : {}) }),
   });
+  const sessionOptions = { executionProviders: ['wasm'], ...(limitedHeap() ? PACKING_OFF : {}) };
+  // A URL is read again, from the Cache API when it was stored; given bytes are the ones kept above.
+  const reloadOnWasm = used === 'webgpu' && backendFallback
+    ? async () => ort.InferenceSession.create(kept ?? (await fetchOnnxBytes(source, expectedSha256, useCache)).bytes, sessionOptions)
+    : null;
   return new OnnxModel(session, {
     backend: used,
     execution_provider: used,  // one provider is requested, so creation succeeding means it is the one used
@@ -1767,7 +1803,7 @@ async function loadOnnxModel(source, backend = 'wasm', expectedSha256 = null, us
     cache_status: loaded.cache,
     inputs: describeValues(session.inputMetadata, session.inputNames),
     outputs: describeValues(session.outputMetadata, session.outputNames),
-  });
+  }, reloadOnWasm);
 }
 
 // --- Microphone recording ---

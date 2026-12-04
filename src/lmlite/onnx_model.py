@@ -194,6 +194,8 @@ class OnnxModel:
             A dict with the model's SHA-256 and size, the backend and execution provider, the cache status, the
             inputs and outputs, and the ``licence`` passed to ``load()``.
         """
+        if self._info["backend"] != "native":  # a run that failed on WebGPU may have moved the model to WASM
+            self._info = json.loads(str(self._handle.describe()))
         return {**self._info, "licence": self._licence}
 
     async def run(self, feeds):
