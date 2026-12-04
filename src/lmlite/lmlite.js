@@ -1315,6 +1315,55 @@ class BrowserRuntime {
     }).join('') + 'Assistant:';
   }
 
+  // A WebGPU embedding that raised or came back empty: free the embedder, load the model on WASM, run once more.
+  async _retryEmbedderOnWasm(reason, call) {
+    console.warn(`WebGPU failed embedding, using WASM: ${reason}`);
+    try {
+      await this._release('embedder');
+    } catch {
+      // The failed embedder is gone either way; a release error must not hide the retry.
+    }
+    try {
+      const { pipeline } = await loadTransformers();
+      const modelId = resolveModelId(this.embeddingModel).replace(/@main$/, '');
+      this.embedder = await pipeline('feature-extraction', modelId, {
+        device: 'wasm',
+        ...(this.hostedModels.includes(modelId) ? { local_files_only: true } : {}),
+        ...(this.embeddingDtype ? { dtype: this.embeddingDtype } : {}),
+        ...(limitedHeap() ? { session_options: PACKING_OFF } : {}),
+      });
+      this.embeddingBackend = 'wasm';
+      this.fallbackReason = reason;
+      return await call();
+    } catch (retryError) {
+      retryError.message = `${retryError.message} (WebGPU had failed first: ${reason})`;
+      throw retryError;
+    }
+  }
+
+  // The same for a classifier, which loads on the runtime's backend.
+  async _retryClassifierOnWasm(reason, call) {
+    console.warn(`WebGPU failed classifying, using WASM: ${reason}`);
+    try {
+      await this._release('classifier');
+    } catch {
+      // The failed classifier is gone either way; a release error must not hide the retry.
+    }
+    try {
+      const { pipeline } = await loadTransformers();
+      const modelId = resolveModelId(this.classificationModel).replace(/@main$/, '');
+      this.classifier = await this._loadPipelineWithDtypeFallback(pipeline, 'text-classification', modelId, {
+        device: 'wasm',
+        ...(this.hostedModels.includes(modelId) ? { local_files_only: true } : {}),
+      });
+      this._useBackend('wasm', reason);
+      return await call();
+    } catch (retryError) {
+      retryError.message = `${retryError.message} (WebGPU had failed first: ${reason})`;
+      throw retryError;
+    }
+  }
+
   async embed(text) {
     if (!this.embedder) {
       throw new Error("No embedding model configured");
@@ -1330,7 +1379,24 @@ class BrowserRuntime {
     // `normalize: true` makes the returned `.data` unit-length so a consumer
     // doing a bare dot product gets cosine similarity; it only rescales and
     // does not change the ranking of a consumer that normalizes itself.
-    const result = await this.embedder(text, { pooling: "mean", normalize: true });
+    const call = () => this.embedder(text, { pooling: "mean", normalize: true });
+    let result;
+    try {
+      result = await call();
+    } catch (error) {
+      if (this.embeddingBackend !== 'webgpu' || !isWebGPUFailure(error)) {
+        throw error;
+      }
+      transformersModule = null;
+      transformersGeneration += 1;
+      if (!this.backendFallback) {
+        throw error;
+      }
+      result = await this._retryEmbedderOnWasm(String(error?.message ?? error), call);
+    }
+    if (this.embeddingBackend === 'webgpu' && this.backendFallback && result.data.length === 0) {
+      result = await this._retryEmbedderOnWasm('WebGPU returned an empty embedding', call);
+    }
     return Array.from(result.data);
   }
 
@@ -1339,10 +1405,25 @@ class BrowserRuntime {
       throw new Error("No classification model configured");
     }
 
-    if (top_k === null || top_k === undefined) {
-      return await this.classifier(text);
+    const call = () => (top_k === null || top_k === undefined) ? this.classifier(text) : this.classifier(text, { top_k });
+    let output;
+    try {
+      output = await call();
+    } catch (error) {
+      if (this.backend !== 'webgpu' || !isWebGPUFailure(error)) {
+        throw error;
+      }
+      transformersModule = null;
+      transformersGeneration += 1;
+      if (!this.backendFallback) {
+        throw error;
+      }
+      return await this._retryClassifierOnWasm(String(error?.message ?? error), call);
     }
-    return await this.classifier(text, { top_k });
+    if (this.backend === 'webgpu' && this.backendFallback && isEmptyResult(output)) {
+      return await this._retryClassifierOnWasm('WebGPU returned an empty result', call);
+    }
+    return output;
   }
 
   async runTask(inputs, options = {}) {
