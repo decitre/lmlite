@@ -2368,6 +2368,52 @@ describe('bare ONNX models', () => {
       expect(info.backend_fallback_reason).toContain('requires f16');
     });
 
+    describe('when a WebGPU run fails', () => {
+      const broken = () => new Error('failed to call OrtRun(): Failed to create a WebGPU compute pipeline');
+      const sessions = async (error) => {
+        const ort = await import(ortUrl);
+        const make = (run) => ({ ...ort.session, run, release: vi.fn(async () => {}) });
+        const gpu = make(vi.fn(async () => { throw error; }));
+        const wasm = make(vi.fn(ort.session.run));
+        ort.InferenceSession.create.mockClear();
+        ort.InferenceSession.create.mockResolvedValueOnce(gpu).mockResolvedValueOnce(wasm);
+        return { ort, gpu, wasm };
+      };
+      const input = JSON.stringify([{ name: 'x', dtype: 'float32', dims: [1] }]);
+      const buffers = () => [new Uint8Array(new Float32Array([2]).buffer)];
+
+      it('runs it again on a WASM session of the same bytes, once, and says so', async () => {
+        const { ort, gpu, wasm } = await sessions(broken());
+        const bytes = new Uint8Array([1, 2, 3]);
+        const model = await loadOnnxModel(bytes, 'webgpu');
+
+        const [described, output] = await model.run(input, buffers());
+
+        expect(new Float32Array(output.buffer)[0]).toBe(4);
+        expect(JSON.parse(described)).toEqual([{ name: 'y', dtype: 'float32', dims: [1] }]);
+        expect(gpu.release).toHaveBeenCalled();
+        expect(ort.InferenceSession.create.mock.calls.map(c => c[1].executionProviders)).toEqual([['webgpu'], ['wasm']]);
+        expect(ort.InferenceSession.create.mock.calls[1][0]).toEqual(bytes);
+        expect(JSON.parse(model.describe())).toMatchObject({ backend: 'wasm', execution_provider: 'wasm' });
+        expect(JSON.parse(model.describe()).backend_fallback_reason).toContain('compute pipeline');
+        await model.run(input, buffers());
+        expect(wasm.run).toHaveBeenCalledTimes(2);  // later runs stay on WASM
+      });
+
+      it('does not retry with backend_fallback false, or a failure that is not WebGPU\'s', async () => {
+        const { ort } = await sessions(broken());
+        const off = await loadOnnxModel(new Uint8Array([1]), 'webgpu', null, true, false);
+        await expect(off.run(input, buffers())).rejects.toThrow('compute pipeline');
+        expect(ort.InferenceSession.create).toHaveBeenCalledTimes(1);
+
+        await ort.InferenceSession.create();  // the queued WASM session the first case did not use
+        await sessions(new Error('a bad input'));
+        const gpu = await loadOnnxModel(new Uint8Array([1]), 'webgpu');
+        await expect(gpu.run(input, buffers())).rejects.toThrow('a bad input');
+        expect(JSON.parse(gpu.describe()).backend).toBe('webgpu');
+      });
+    });
+
     it('uses wasm without an adapter, and not at all with backend_fallback false', async () => {
       const ort = await import(ortUrl);
       vi.stubGlobal('navigator', { gpu: { requestAdapter: async () => null } });

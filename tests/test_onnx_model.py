@@ -258,6 +258,14 @@ class TestBrowser:
         await model.dispose()
         handle.dispose.assert_awaited_once()
 
+    async def test_model_info_follows_a_run_that_moved_the_model_to_wasm(self, js):
+        _, handle = js
+        model = await OnnxModel.load("https://example.test/m.onnx", backend="webgpu")
+        assert model.model_info()["backend"] == "wasm"  # the fake handle describes itself as wasm from the start
+
+        handle.describe.return_value = json.dumps({**json.loads(handle.describe.return_value), "backend": "webgpu"})
+        assert model.model_info()["backend"] == "webgpu"  # read from the handle each time, not kept from load()
+
     async def test_hosted_id_loads_model_onnx_from_the_manifest_base(self, js):
         module, _ = js
         module.lmLite.getHostedModelBase = AsyncMock(return_value="https://example.test/files/models/")
