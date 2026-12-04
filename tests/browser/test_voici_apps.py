@@ -123,7 +123,9 @@ def test_camera_app_shows_the_camera_then_the_objects_with_a_retry_button(site, 
     assert live == {"playing": True, "images": 0}  # the camera's picture, nothing else
     assert first[0]["left"] == retry[0]["left"] < 100  # one button, top left, whose label changes
     assert "cat 1.00" in text and "couch" in text  # the objects, from the photo of the two cats
-    assert re.search(r"\((wasm|webgpu), \d+\.\d s\)", text)  # the backend and the time of the detection
+    assert re.search(
+        r"\((wasm|webgpu)( after webgpu failed)?, \d+\.\d s\)", text
+    )  # the backend and the time of the detection
     assert "strongest:" in text and "browser:" in text and "adapter:" in text and "camera:" in text  # the Debug box
     assert "isolated: False, cores: " in text  # GitHub Pages is not cross-origin isolated: one thread
     vendored = [url for url in requests if "/vendor/transformers/" in url and not url.endswith("version.txt")]

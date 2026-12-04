@@ -1,7 +1,8 @@
 # Copyright 2026 Emmanuel Decitre
 # SPDX-License-Identifier: Apache-2.0
 
-"""The Voici apps' swap from WebGPU to WASM, with the cell run against a pipeline whose WebGPU run fails."""
+"""What the Voici apps show and ask for when the library moved a pipeline from WebGPU to WASM (it retries a run that
+fails or returns nothing), with each app's cell run against a fake pipeline."""
 
 import ast
 import inspect
@@ -20,26 +21,34 @@ APPS = Path(__file__).resolve().parents[1] / "apps"
 
 
 class FakePipeline:
-    def __init__(self, backend, result, fails_on, empty=None, empty_on=()):
+    """A pipeline that, like the library, moves itself to WASM when its WebGPU run fails or comes back empty."""
+
+    def __init__(self, backend, result, falls_back, fails_on):
         self.llm = types.SimpleNamespace(backend=backend, backend_fallback_reason=None)
-        self.result, self.fails_on, self.empty, self.empty_on = result, fails_on, empty, empty_on
+        self.result, self.falls_back, self.fails_on = result, falls_back, fails_on
+        self.calls = []
         self.dispose = AsyncMock()
 
     async def __call__(self, value, **options):
+        self.calls.append(options)
+        if self.llm.backend == "webgpu" and self.falls_back:
+            self.llm.backend = "wasm"
+            self.llm.backend_fallback_reason = "failed to call OrtRun(): shader"
         if self.llm.backend in self.fails_on:
-            raise RuntimeError("failed to call OrtRun(): shader")
-        return self.empty if self.llm.backend in self.empty_on else self.result
+            raise RuntimeError("out of memory")
+        return self.result
 
 
-async def run_app(monkeypatch, name, result, fails_on=("webgpu",), empty=None, empty_on=()):
-    """Run the app's cell with a fake `pipeline`, and return its namespace and the backends the app asked for."""
+async def run_app(monkeypatch, name, result, falls_back=True, fails_on=()):
+    """Run the app's cell with a fake `pipeline`, and return its namespace, the backends the app asked for and the
+    pipelines it got."""
     asked = []
-    sizes = []
+    pipes = []
 
     async def pipeline(task, model, backend, quiet, image_size=None):
         asked.append(backend)
-        sizes.append(image_size)
-        return FakePipeline(backend, result, fails_on, empty, empty_on)
+        pipes.append(FakePipeline(backend, result, falls_back, fails_on))
+        return pipes[-1]
 
     monkeypatch.setattr(lmlite, "pipeline", pipeline)
     monkeypatch.setitem(sys.modules, "js", types.SimpleNamespace(eval=MagicMock()))
@@ -50,77 +59,58 @@ async def run_app(monkeypatch, name, result, fails_on=("webgpu",), empty=None, e
     done = eval(code, namespace)  # noqa: S307 - the notebook's own cell
     if inspect.isawaitable(done):
         await done
-    namespace["asked_sizes"] = sizes  # what each load asked for as image_size
-    return namespace, asked
+    return namespace, asked, pipes
 
 
-async def test_the_camera_app_retries_a_failed_webgpu_run_on_wasm_and_says_so(monkeypatch):
+def photo():
     from PIL import Image
 
-    namespace, asked = await run_app(
-        monkeypatch,
-        "camera-objects",
-        [{"label": "cat", "score": 0.9, "box": {"xmin": 1, "ymin": 5, "xmax": 20, "ymax": 30}}],
-    )
     jpeg = io.BytesIO()
     Image.new("RGB", (64, 48)).save(jpeg, format="JPEG")
+    return jpeg.getvalue()
 
-    await namespace["detect"](jpeg.getvalue())
 
-    assert asked == ["webgpu", "wasm"]
+CAT = [{"label": "cat", "score": 0.9, "box": {"xmin": 1, "ymin": 5, "xmax": 20, "ymax": 30}}]
+
+
+async def test_the_camera_app_says_when_the_library_moved_the_detector_to_wasm(monkeypatch):
+    namespace, asked, pipes = await run_app(monkeypatch, "camera-objects", CAT)
+
+    await namespace["detect"](photo())
+
+    assert asked == ["webgpu"]  # the app does not load a second model: the library did the retry
     assert namespace["status"].value.startswith("Found: cat 0.90 (wasm after webgpu failed, ")
-    assert namespace["swapped"] == "failed to call OrtRun(): shader"
-    assert namespace["asked_sizes"] == [480, 480]  # DETR's own 800 px would scale a 640 x 480 photo up (#126)
-    await namespace["detect"](jpeg.getvalue())  # later photos stay on WASM, with no new retry
-    assert asked == ["webgpu", "wasm"]
+    assert pipes[0].calls == [{"threshold": 0.05}]  # the weak candidates are what tells the library nothing came back
 
 
-async def test_the_translator_app_retries_a_failed_webgpu_step_on_wasm_and_keeps_wasm(monkeypatch):
-    namespace, asked = await run_app(monkeypatch, "speak-french", {"text": "hi"})
+async def test_the_camera_app_shows_the_backend_when_nothing_went_wrong(monkeypatch):
+    namespace, asked, _ = await run_app(monkeypatch, "camera-objects", CAT, falls_back=False)
+
+    await namespace["detect"](photo())
+
+    assert namespace["status"].value.startswith("Found: cat 0.90 (webgpu, ")
+
+
+async def test_the_translator_app_keeps_wasm_after_the_library_moved_a_step_there(monkeypatch):
+    namespace, asked, pipes = await run_app(monkeypatch, "speak-french", {"text": "hi"})
 
     assert await namespace["run"]("automatic-speech-recognition", "whisper-tiny.en", b"wav") == {"text": "hi"}
     assert await namespace["run"]("translation", "opus-mt-en-fr", "hi") == {"text": "hi"}
 
-    assert asked == ["webgpu", "wasm", "wasm"]  # the second model goes straight to WASM
-    assert namespace["timings"][0] == "whisper-tiny.en on webgpu: failed"
-    assert namespace["timings"][1].startswith("whisper-tiny.en on wasm: ")
-    assert "failed to run, trying wasm: failed to call OrtRun()" in namespace["notes"][1]
+    assert asked == ["webgpu", "wasm"]  # the second model goes straight to WASM
+    assert namespace["timings"][0].startswith("whisper-tiny.en on wasm: ")
+    assert "whisper-tiny.en on wasm (fell back from webgpu: failed to call OrtRun()" in namespace["notes"][0]
+    assert all(pipe.dispose.await_count == 1 for pipe in pipes)  # one model at a time, each released
 
 
-async def test_a_wasm_failure_is_not_retried(monkeypatch):
-    namespace, asked = await run_app(monkeypatch, "speak-french", {"text": "hi"}, fails_on=("webgpu", "wasm"))
-
-    with pytest.raises(RuntimeError, match="OrtRun"):
-        await namespace["run"]("translation", "opus-mt-en-fr", "hi")
-
-    assert asked == ["webgpu", "wasm"]  # one retry, then the error is shown
-
-
-async def test_the_camera_app_retries_on_wasm_when_webgpu_returns_no_candidates(monkeypatch):
-    from PIL import Image
-
-    found = [{"label": "cup", "score": 0.9, "box": {"xmin": 1, "ymin": 5, "xmax": 20, "ymax": 30}}]
-    namespace, asked = await run_app(monkeypatch, "camera-objects", found, fails_on=(), empty=[], empty_on=("webgpu",))
-    jpeg = io.BytesIO()
-    Image.new("RGB", (64, 48)).save(jpeg, format="JPEG")
-
-    await namespace["detect"](jpeg.getvalue())
-
-    assert asked == ["webgpu", "wasm"]
-    assert namespace["status"].value.startswith("Found: cup 0.90 (wasm after webgpu failed, ")
-    assert namespace["swapped"] == "WebGPU returned no candidates at all"
-
-
-async def test_the_translator_app_retries_on_wasm_when_webgpu_hears_nothing(monkeypatch):
-    namespace, asked = await run_app(
-        monkeypatch, "speak-french", {"text": "hi"}, fails_on=(), empty={"text": " "}, empty_on=("webgpu",)
+async def test_a_failure_is_shown_and_the_model_still_released(monkeypatch):
+    namespace, asked, pipes = await run_app(
+        monkeypatch, "speak-french", {"text": "hi"}, falls_back=False, fails_on=("webgpu",)
     )
 
-    assert await namespace["run"]("automatic-speech-recognition", "m", b"wav", lambda r: r["text"].strip()) == {
-        "text": "hi"
-    }
-    assert asked == ["webgpu", "wasm"]
-    assert "WebGPU gave an empty result" in namespace["notes"][1]
-    assert await namespace["run"]("text-to-speech", "t", "hi") == {
-        "text": "hi"
-    }  # no check: the result is taken as it is
+    with pytest.raises(RuntimeError, match="out of memory"):
+        await namespace["run"]("translation", "opus-mt-en-fr", "hi")
+
+    assert asked == ["webgpu"]  # no retry in the app
+    assert namespace["timings"] == ["opus-mt-en-fr on webgpu: failed"]
+    pipes[0].dispose.assert_awaited_once()
