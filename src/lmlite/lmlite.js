@@ -1121,7 +1121,7 @@ class BrowserRuntime {
         if (generation.cancelled) {
           generation.stopping_criteria.interrupt();
         }
-        return await this.generator(prompt, {
+        const call = () => this.generator(prompt, {
           max_new_tokens: this.max_new_tokens,
           return_full_text: returnFullText,
           temperature: this.temperature,
@@ -1130,6 +1130,26 @@ class BrowserRuntime {
           ...extra,
           stopping_criteria: generation.stopping_criteria,
         });
+        // A streamed run has already handed out tokens, and a cancelled one may be empty on purpose: no retry.
+        const streamed = Object.keys(extra).length > 0;
+        let output;
+        try {
+          output = await call();
+        } catch (error) {
+          if (this.backend !== 'webgpu' || !isWebGPUFailure(error)) {
+            throw error;
+          }
+          transformersModule = null;
+          transformersGeneration += 1;
+          if (!this.backendFallback || streamed) {
+            throw error;
+          }
+          return await this._retryGeneratorOnWasm(String(error?.message ?? error), call);
+        }
+        if (this.backend === 'webgpu' && this.backendFallback && !streamed && !generation.cancelled && isEmptyResult(output)) {
+          return await this._retryGeneratorOnWasm('WebGPU returned an empty result', call);
+        }
+        return output;
       } finally {
         this._generation = null;
       }
@@ -1148,6 +1168,31 @@ class BrowserRuntime {
         `(3) ONNX Runtime error - try a different model like 'gpt2', ` +
         `(4) Model incompatibility with browser WASM environment.`
       );
+    }
+  }
+
+  // A WebGPU generation that raised or returned nothing: free the generator, load the same model on WASM, run once
+  // more. Later generations of this runtime stay on WASM.
+  async _retryGeneratorOnWasm(reason, call) {
+    console.warn(`WebGPU failed generating, using WASM: ${reason}`);
+    try {
+      await this._release('generator');
+    } catch {
+      // The failed generator is gone either way; a release error must not hide the retry.
+    }
+    try {
+      const { pipeline } = await loadTransformers();
+      const modelId = resolveModelId(this.generatorModel).replace(/@main$/, '');
+      this.generator = await this._loadPipelineWithDtypeFallback(pipeline, 'text-generation', modelId, {
+        device: 'wasm',
+        ...(this.hostedModels.includes(modelId) ? { local_files_only: true } : {}),
+      });
+      yieldBeforeEachStep(this.generator.model);
+      this._useBackend('wasm', reason);
+      return await call();
+    } catch (retryError) {
+      retryError.message = `${retryError.message} (WebGPU had failed first: ${reason})`;
+      throw retryError;
     }
   }
 

@@ -1114,6 +1114,47 @@ describe('BrowserRuntime task pipelines', () => {
     expect(runtime.fallbackReason).toBe('WebGPU returned an empty result');
   });
 
+  describe('generation on WebGPU', () => {
+    const start = async (config = {}) => {
+      vi.resetModules();
+      await import('./lmlite.js');
+      const { pipeline } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
+      pipeline.mockReset();
+      const wasm = vi.fn(async () => [{ generated_text: 'world' }]);
+      pipeline.mockResolvedValueOnce(Object.assign(vi.fn(), { model: {} })).mockResolvedValueOnce(Object.assign(wasm, { model: {} }));
+      const runtime = new globalThis.lmLite.BrowserRuntime({ generator_model: 'org/g', backend: 'webgpu', ...config });
+      await runtime.init();
+      return { pipeline, runtime };
+    };
+
+    it.each([
+      ['raises a WebGPU error', async () => { throw new Error('Failed to create a WebGPU compute pipeline'); }, 'compute pipeline'],
+      ['returns empty text', async () => [{ generated_text: ' ' }], 'empty result'],
+    ])('retries generate() on WASM when the run %s', async (_, run, reason) => {
+      const { pipeline, runtime } = await start();
+      runtime.generator = vi.fn(run);
+
+      expect(await runtime.generate('hello')).toBe('world');
+      expect(pipeline).toHaveBeenLastCalledWith('text-generation', 'org/g', expect.objectContaining({ device: 'wasm' }));
+      expect(runtime.backend).toBe('wasm');
+      expect(runtime.fallbackReason).toContain(reason);
+    });
+
+    it('does not retry a streamed run, with backend_fallback false, or a failure that is not WebGPU\'s', async () => {
+      const { pipeline, runtime } = await start();
+      runtime.generator = vi.fn(async () => { throw new Error('Failed to create a WebGPU compute pipeline'); });
+      await expect(runtime.generate('hello', false, { streamer: {} })).rejects.toThrow('compute pipeline');
+      runtime.generator = vi.fn(async () => { throw new Error('a bad input'); });
+      await expect(runtime.generate('hello')).rejects.toThrow('a bad input');
+      expect(pipeline).toHaveBeenCalledTimes(1);  // the init() load only
+
+      const off = (await start({ backend_fallback: false })).runtime;
+      off.generator = vi.fn(async () => { throw new Error('Failed to create a WebGPU compute pipeline'); });
+      await expect(off.generate('hello')).rejects.toThrow('compute pipeline');
+      expect(off.backend).toBe('webgpu');
+    });
+  });
+
   it('does not retry a result that has content, or with backend_fallback false', async () => {
     vi.resetModules();
     await import('./lmlite.js');
