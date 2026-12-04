@@ -986,7 +986,7 @@ describe('BrowserRuntime task pipelines', () => {
     pipeline.mockReset();
     pipeline.mockResolvedValue(vi.fn());
     const before = freshLoads.count;
-    const gpu = new Runtime({ task: 'translation', task_model: 'org/t', backend: 'webgpu' });
+    const gpu = new Runtime({ task: 'translation', task_model: 'org/t', backend: 'webgpu', backend_fallback: false });
     await gpu.init();
 
     gpu.taskPipeline = vi.fn(async () => { throw new Error('a bad input'); });
@@ -1007,7 +1007,7 @@ describe('BrowserRuntime task pipelines', () => {
     await import('./lmlite.js');
     const Runtime = globalThis.lmLite.BrowserRuntime;
     vendored.loads.length = 0;
-    const gpu = new Runtime({ task: 'translation', task_model: 'org/t', backend: 'webgpu' });
+    const gpu = new Runtime({ task: 'translation', task_model: 'org/t', backend: 'webgpu', backend_fallback: false });
     await gpu.init();
     gpu.taskPipeline = vi.fn(async () => { throw new Error('failed to call OrtRun(): Failed to create a WebGPU compute pipeline'); });
     await expect(gpu.runTask('hello', '{}')).rejects.toThrow('translation failed');
@@ -1024,7 +1024,7 @@ describe('BrowserRuntime task pipelines', () => {
     await import('./lmlite.js');
     const { BrowserRuntime: Runtime, loadOnnxModel: loadModel } = globalThis.lmLite;
     vendored.loads.length = 0;
-    const gpu = new Runtime({ task: 'translation', task_model: 'org/t', backend: 'webgpu' });
+    const gpu = new Runtime({ task: 'translation', task_model: 'org/t', backend: 'webgpu', backend_fallback: false });
     await gpu.init();
 
     expect(fetch).toHaveBeenCalledWith('https://example.test/demo/vendor/transformers/version.txt', { cache: 'no-cache' });
@@ -1069,6 +1069,29 @@ describe('BrowserRuntime task pipelines', () => {
         .rejects.toThrow('image_size is not supported for object-detection');
       await expect(load(undefined, { image_size: 480 })).rejects.toThrow('image_size is not supported');
     });
+  });
+
+  it('retries a task on WASM when its WebGPU run raises, once, and reports it', async () => {
+    vi.resetModules();  // the failure count lives in the module: start from zero, so the fresh copy is the mocked one
+    await import('./lmlite.js');
+    const { pipeline } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
+    const wasm = vi.fn(async () => ['bonjour']);
+    pipeline.mockReset();
+    pipeline.mockResolvedValueOnce(vi.fn()).mockResolvedValueOnce(wasm);
+    const runtime = new globalThis.lmLite.BrowserRuntime({ task: 'translation', task_model: 'org/t', backend: 'webgpu' });
+    await runtime.init();
+    runtime.taskPipeline = vi.fn(async () => { throw new Error('Failed to create a WebGPU compute pipeline'); });
+
+    expect(await runtime.runTask('hello', '{}')).toBe('bonjour');
+    expect(pipeline).toHaveBeenLastCalledWith('translation', 'org/t', expect.objectContaining({ device: 'wasm' }));
+    expect(runtime.backend).toBe('wasm');
+    expect(runtime.fallbackReason).toContain('WebGPU compute pipeline');
+
+    pipeline.mockReset();  // a failure that is not WebGPU's is not retried
+    runtime.backend = 'webgpu';
+    runtime.taskPipeline = vi.fn(async () => { throw new Error('a bad input'); });
+    await expect(runtime.runTask('hello', '{}')).rejects.toThrow('translation failed: a bad input');
+    expect(pipeline).not.toHaveBeenCalled();
   });
 
   it('does not try a larger dtype after an out-of-memory error', async () => {
