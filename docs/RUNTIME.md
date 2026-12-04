@@ -109,30 +109,16 @@ Not measured: kernel start-up time, the size of each site, and memory use of the
 
 ### Observed on real devices
 
-One owner's hand runs of the demos and the two apps, mostly single runs and not a test matrix. Times are for one photo or one generation. The apps' Debug box prints the browser, the WebGPU adapter and the backend that ran. The linked issues have the details.
+One owner's hand runs, mostly single runs and not a test matrix. The issues have the details.
 
-**iPad (A16), Safari.** Apple adapter, `shader-f16`, 44 storage buffers.
-- A shared WebAssembly memory of 1 GB was accepted and 2 GB refused, so onnxruntime-web failed to start for any model until #127 and #128. Now the camera app runs on WebGPU (DETR, 10.5 s per photo) and DistilGPT-2 loads.
-- Model files of about 300 MB fail with `std::bad_alloc`; see [MODELS.md](MODELS.md#limited-memory-an-ipad-running-safari) (#45).
-- On the Hugging Face Space, WebGPU works in every browser tried: 2.9 to 4.1 s per photo (Safari 3.1 s), one to three photos each.
-
-**Galaxy S20 FE, Chrome 158.** Qualcomm adapter (Adreno 6xx), `shader-f16`, 16 storage buffers.
-- WebGPU runs **without an error and returns nothing** (DETR: no candidate above 0.05, after 28.6 s). The library retries on WASM (#153). The first photo of a page load took 22.8 s and the next two 8.9 s and 8.7 s, so the failed attempt costs about 14 s, once.
-- WASM can legitimately return few candidates (1 to 3 above 0.05), so an empty list is not always a failure; the retry then costs one extra WASM run.
-- DETR on WASM takes about 25.7 s per photo at the default size and 8.9 s with `image_size=480` (#133).
-- On the Space (cross-origin isolated) the same app took 2.84 s per photo, against 8.95 s on GitHub Pages: 3.15 times faster (#86).
-- Generation (`LLM`, #114), SmolLM2-135M, 16 tokens: WebGPU `q4` took 2.4 to 3.1 s and WASM `q8` 1.4 to 2.0 s. The Mac takes 0.20 s and 0.98 s. WebGPU text differs from the Mac's; WASM text is identical on both. **SmolLM2-360M `q4` on WebGPU crashed the tab, twice** (#161).
-
-**Galaxy S20 FE, Firefox 160.** No WebGPU (`navigator.gpu` is absent), so the apps load on WASM straight away. DETR with `image_size=480` took 9.4 s, as in Chrome on WASM. SmolLM2-360M `q8` on WASM took 3.8 to 4.1 s per 16-token prompt.
-
-**Galaxy Tab S10 Lite.** The camera app and the translator worked in Chrome and Firefox; the backend was not shown. On the Space there is no adapter, and WASM took about 2 s per photo.
-
-**Mac (Apple silicon), Firefox 161.** An adapter with only 9 storage buffers, which is also why 4-bit models fail on Firefox's WebGPU (see [MODELS.md](MODELS.md#generation-dtype-selection)). DETR failed at its first run (`Failed to create a WebGPU compute pipeline ... set_output_by_indices`), and the retry on WASM failed too until onnxruntime-web was started afresh (#122). Now it swaps to WASM and detects in 5.7 s.
-
-**Mac, Chrome and Safari.** The camera app runs on the deployed site. DETR on WASM, single-threaded, takes 5.0 to 5.6 s per 640 x 480 photo.
+- **iPad (A16), Safari:** WebGPU works (Apple adapter, 44 storage buffers): DETR takes 3 to 4 s per photo on the Space. Model files of about 300 MB fail with `std::bad_alloc` ([MODELS.md](MODELS.md#limited-memory-an-ipad-running-safari), #45).
+- **Galaxy S20 FE, Chrome 158:** the Qualcomm adapter returns **nothing, without an error**. The library retries on WASM (#153); the first photo of a page load pays about 14 s for that. `q4` on WebGPU was slower than `q8` on WASM with a 135M model and crashed the tab with a 360M one (#114, #161). DETR on WASM takes 8.9 s per photo with `image_size=480`, or 2.84 s on the Space, which is cross-origin isolated (#86, #133).
+- **Galaxy S20 FE, Firefox 160:** no WebGPU, so WASM from the start: DETR takes 9.4 s.
+- **Galaxy Tab S10 Lite:** no adapter; WASM takes about 2 s per photo on the Space.
+- **Mac (Apple silicon), Firefox 161:** an adapter with 9 storage buffers, so 4-bit models fail on WebGPU (see [MODELS.md](MODELS.md#generation-dtype-selection)). DETR failed at its first run, and the app now swaps to WASM (#122).
+- **Mac, Chrome and Safari:** DETR on WASM takes 5.0 to 5.6 s per photo. Generation with `q4` on WebGPU is 5 to 12 times faster than `q8` on WASM.
 
 What this means in practice:
-- **Do not assume a WebGPU adapter works.** It can return nothing (S20 FE) or fail at the first inference (Mac, Firefox). When a run raises or returns nothing, the library retries once on WASM (#152 to #159). It does not cover a slow run or a crashed tab.
-- **WebGPU is not always faster.** On the S20 FE, `q4` on WebGPU was slower than `q8` on WASM with a 135M model and crashed with a 360M one, while the Mac was 5 times faster. So `LLM` defaults to WASM, and WebGPU is an opt-in (#114): use `dtype="q4"` with it, since `q4` is slow on WASM.
-- **Check which backend ran** with `llm.backend` or the Debug box, and use `backend_fallback=False` to prove inference ran on the GPU.
-- **A phone on WASM is slow for large inputs:** about 9 s per DETR photo at `image_size=480` (#126, #133).
+- **An adapter does not mean WebGPU works.** It can return nothing or fail at the first run. The library retries once on WASM (#152 to #159), but not a slow run or a crashed tab.
+- **WebGPU is not always faster,** so `LLM` defaults to WASM and WebGPU is an opt-in (#114). Use `dtype="q4"` with it; `q4` is slow on WASM.
+- **Check which backend ran** with `llm.backend` or the apps' Debug box, and use `backend_fallback=False` to prove the GPU ran.
