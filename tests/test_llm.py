@@ -970,6 +970,18 @@ class TestProgressRenderer:
         assert progress is text.return_value
         notebook.tqdm.assert_not_called()
 
+    def test_without_tqdm_there_is_no_progress_line_and_nothing_fails(self, monkeypatch):
+        import sys
+
+        from lmlite._bridge import _loading_progress
+
+        monkeypatch.setitem(sys.modules, "tqdm", None)  # an import of it now raises ImportError
+        with _loading_progress() as progress:
+            progress.set_description("Checking model")
+            progress.bar_format = None
+            progress.reset(total=10)
+            progress.update(5)
+
     def test_native_python_keeps_auto_renderer_and_monitor_settings(self, monkeypatch):
         import sys
 

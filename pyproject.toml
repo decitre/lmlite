@@ -39,10 +39,7 @@ classifiers = [
     "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: Implementation :: CPython",
 ]
-dependencies = [
-    "ipywidgets",
-    "tqdm"
-]
+dependencies = []
 dynamic = ["version"]
 
 [project.optional-dependencies]
@@ -55,6 +52,8 @@ images = ["numpy", "pillow>=10.1"]  # 10.1 adds ImageFont.load_default_imagefont
 audio = ["anywidget"]
 # The camera widget for notebooks.
 camera = ["anywidget"]
+# The "Preparing models" progress line (tqdm, drawn with widgets in a notebook) and the cache manager widget.
+notebook = ["ipywidgets", "tqdm"]
 
 [project.scripts]
 lmlite-models = "lmlite.model_assets:main"
@@ -219,7 +218,7 @@ py312 = ["py312", "dev"]
 py313 = ["py313", "dev"]
 
 [tool.pixi.pypi-dependencies]
-lmlite = { path = ".", editable = true, extras = ["native"] }
+lmlite = { path = ".", editable = true, extras = ["native", "notebook"] }
 
 [tool.pixi.tasks]
 set-version = { cmd = "python scripts/set_version.py {{ version }}", args = ["version"] }

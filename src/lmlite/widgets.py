@@ -6,7 +6,10 @@
 import asyncio
 from html import escape
 
-import ipywidgets as widgets
+try:
+    import ipywidgets as widgets
+except ImportError as error:
+    raise ImportError("lmlite.widgets needs ipywidgets: pip install 'lmlite[notebook]'") from error
 
 from ._session import Session
 from .models import cached_models, clear_cache, model_task
