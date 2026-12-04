@@ -1421,8 +1421,39 @@ class BrowserRuntime {
       if (this.backend === 'webgpu' && isWebGPUFailure(error)) {
         transformersModule = null;
         transformersGeneration += 1;
+        if (this.backendFallback) {
+          return await this._retryTaskOnWasm(error, args);
+        }
       }
       throw new Error(`${this.task} failed: ${String(error?.message ?? error)}`, { cause: error });
+    }
+  }
+
+  // A WebGPU run that raised: free the pipeline, load the same model on WASM (from the fresh Transformers.js the caller
+  // asked for), run once more. Later runs of this runtime stay on WASM.
+  async _retryTaskOnWasm(error, args) {
+    const reason = String(error?.message ?? error);
+    console.warn(`WebGPU failed running ${this.task}, using WASM: ${reason}`);
+    try {
+      await this._release('taskPipeline');
+    } catch {
+      // The failed pipeline is gone either way; a release error must not hide the retry.
+    }
+    try {
+      const { pipeline } = await loadTransformers();
+      const modelId = resolveModelId(this.taskModel).replace(/@main$/, '');
+      this.taskPipeline = await this._loadPipelineWithDtypeFallback(pipeline, this.task, modelId, {
+        device: 'wasm',
+        ...(this.hostedModels.includes(modelId) ? { local_files_only: true } : {}),
+      });
+      if (this.imageSize !== null) {
+        setImageSize(this.taskPipeline, this.imageSize, this.task);
+      }
+      this._useBackend('wasm', reason);
+      return await this.taskPipeline(...args);
+    } catch (retryError) {
+      throw new Error(`${this.task} failed: ${String(retryError?.message ?? retryError)} (WebGPU had failed first: ${reason})`,
+        { cause: retryError });
     }
   }
 }
