@@ -133,3 +133,13 @@ async def test_reports_unavailable_cache_and_refresh_errors(manager):
     widgets.cached_models.side_effect = RuntimeError("JS runtime missing getCachedModels")
     await manager.refresh()
     assert manager.status.value == "RuntimeError: JS runtime missing getCachedModels"
+
+
+def test_the_cache_manager_says_how_to_install_ipywidgets_when_it_is_missing(monkeypatch):
+    import importlib
+    import sys
+
+    monkeypatch.setitem(sys.modules, "ipywidgets", None)  # an import of it now raises ImportError
+    monkeypatch.delitem(sys.modules, "lmlite.widgets")
+    with pytest.raises(ImportError, match=r"lmlite\[notebook\]"):
+        importlib.import_module("lmlite.widgets")

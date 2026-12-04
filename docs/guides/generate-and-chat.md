@@ -2,7 +2,7 @@
 
 ## Creating an LLM Instance
 
-`LLM.create(...)` displays `tqdm` download progress in the notebook cell, with status messages during model preparation, initialization, and warm-up. Browser kernels explicitly use notebook widgets when `ipywidgets` is available, without starting a background monitor thread. Missing widget support produces a warning and text progress instead. The JupyterLite frontend must also support widgets to render the bar. The cell stays busy until initialization and warm-up finish.
+`LLM.create(...)` displays `tqdm` download progress (from the `notebook` extra: `pip install 'lmlite[notebook]'`; without `tqdm` there is no progress line, and a JupyterLite site build takes the extra, as `lite-build.sh` does) in the notebook cell, with status messages during model preparation, initialization, and warm-up. Browser kernels explicitly use notebook widgets when `ipywidgets` is available, without starting a background monitor thread. Missing widget support produces a warning and text progress instead. The JupyterLite frontend must also support widgets to render the bar. The cell stays busy until initialization and warm-up finish.
 
 Phases without measurable byte progress show a status rather than a zero-byte counter; successful initialization ends at 100%. Cached models may initialize without any download progress. Model weights and inference sessions still require sufficient browser memory even when files are fetched individually.
 

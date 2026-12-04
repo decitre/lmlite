@@ -6,10 +6,26 @@ import contextlib
 from .bridge.runtime import ensure_runtime
 
 
+class _NoProgress:
+    """What stands in for the "Preparing models" line when tqdm is not installed (or quiet): every call does nothing."""
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def __getattr__(self, name):
+        return lambda *args, **kwargs: None
+
+
 def _loading_progress(quiet=False):
     import sys
 
-    from tqdm import tqdm as text_tqdm
+    try:
+        from tqdm import tqdm as text_tqdm
+    except ImportError:  # the `notebook` extra brings it
+        return _NoProgress()
 
     if sys.platform in {"emscripten", "wasi"}:
         # Browser kernels cannot start tqdm's background monitor thread.

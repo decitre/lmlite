@@ -109,7 +109,7 @@ for entry in await cached_models() or []:
 await clear_cache(model="Xenova/gpt2")  # {"model_id": ..., "deleted_files": [...]}
 ```
 
-`cached_models()` only lists the Transformers.js browser Cache API (not hosted model files or `/drive/models` ZIPs). It returns `None` if the Cache API is unavailable, and `size` is `None` when a file's size is unknown. `file_sizes` maps each file name to its size (`None` if unknown). `model_type` is the architecture from the cached `config.json` (e.g. `gpt2`, `bert`). `task` is the Hub pipeline tag (e.g. `text-generation`) and needs the network, so it is `None` offline. A cache manager widget built on these ships with lmLite and is demonstrated in `notebooks/ch99_model-info.ipynb`; clicking a model name expands its cached files and sizes:
+`cached_models()` only lists the Transformers.js browser Cache API (not hosted model files or `/drive/models` ZIPs). It returns `None` if the Cache API is unavailable, and `size` is `None` when a file's size is unknown. `file_sizes` maps each file name to its size (`None` if unknown). `model_type` is the architecture from the cached `config.json` (e.g. `gpt2`, `bert`). `task` is the Hub pipeline tag (e.g. `text-generation`) and needs the network, so it is `None` offline. A cache manager widget built on these ships with lmLite and is demonstrated in `notebooks/ch99_model-info.ipynb`; clicking a model name expands its cached files and sizes. It needs `ipywidgets` (`pip install 'lmlite[notebook]'`):
 
 ```python
 from IPython.display import display

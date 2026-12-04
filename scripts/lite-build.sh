@@ -183,7 +183,7 @@ process_for_xeus() {
     local xeus_cache="$JL_FORGE_CACHE/xeus-$(date +%Y-%m)"
     find "$JL_FORGE_CACHE" -mindepth 1 -maxdepth 1 -name 'xeus*' ! -path "$xeus_cache" -exec rm -rf {} +
     XEUS_PREFIX=$(jl-forge xeus-env --cache-dir "$xeus_cache" --pyproject "$ROOT_DIR/pyproject.toml" \
-        --extras images audio camera)
+        --extras images audio camera notebook)
 
     jupyter lite build \
         --contents "$XEUS_WORKSPACE" \
@@ -224,7 +224,7 @@ process_for_voici() {
     local xeus_cache="$JL_FORGE_CACHE/xeus-$(date +%Y-%m)"
     find "$JL_FORGE_CACHE" -mindepth 1 -maxdepth 1 -name 'xeus*' ! -path "$xeus_cache" -exec rm -rf {} +
     VOICI_PREFIX=$(jl-forge xeus-env --cache-dir "$xeus_cache" --pyproject "$ROOT_DIR/pyproject.toml" \
-        --extras images audio camera)
+        --extras images audio camera notebook)
 
     # Listing --apps replaces the defaults: only Voici is built here. It builds from a directory of its own: jupyter
     # lite keeps its doit database (.jupyterlite.doit.db) in the working directory, and sharing the Lab site's made the
@@ -272,7 +272,7 @@ process_for_pyodide() {
 
     printf "${YELLOW}Generate install.py and patch notebooks${NC}\n"
     jl-forge pyodide-install --pyproject "$ROOT_DIR/pyproject.toml" \
-        --package-name lmlite --wheel-dir "$PYODIDE_WORKSPACE" --extras images audio camera
+        --package-name lmlite --wheel-dir "$PYODIDE_WORKSPACE" --extras images audio camera notebook
     jl-forge notebooks "$PYODIDE_WORKSPACE" --pyodide-install
 
     ls -l "$PYODIDE_WORKSPACE"
@@ -280,10 +280,10 @@ process_for_pyodide() {
     printf "${YELLOW}Bundle PyPI wheels and self-hosted Pyodide${NC}\n"
     # jupyter lite build indexes <lite-dir>/pypi, so piplite installs these from the site.
     jl-forge pyodide-wheels --pyproject "$ROOT_DIR/pyproject.toml" \
-        --cache-dir "$JL_FORGE_CACHE" --out-dir "$WORKSPACE/lite-pyodide/pypi" --extras images audio camera
+        --cache-dir "$JL_FORGE_CACHE" --out-dir "$WORKSPACE/lite-pyodide/pypi" --extras images audio camera notebook
     # --wheels-dir keeps the Pyodide packages the bundled wheels need (anywidget needs typing_extensions), so the
     # site fetches nothing from PyPI.
-    PYODIDE_DIST=$(jl-forge pyodide-dist --pyproject "$ROOT_DIR/pyproject.toml" --extras images audio camera \
+    PYODIDE_DIST=$(jl-forge pyodide-dist --pyproject "$ROOT_DIR/pyproject.toml" --extras images audio camera notebook \
         --wheels-dir "$WORKSPACE/lite-pyodide/pypi" \
         --cache-dir "$JL_FORGE_CACHE/pyodide" --out "$WORKSPACE/pyodide-dist.tar.bz2")
 
