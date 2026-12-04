@@ -209,6 +209,18 @@ async function toRawImage(value) {
   }
 }
 
+// A RawImage made by another copy of Transformers.js (the one before a WebGPU failure) is rebuilt with `RawImage`, the
+// class of the copy in use: a pipeline checks `instanceof` and refuses the old one as "Unsupported input type".
+function adoptImages(value, RawImage) {
+  if (Array.isArray(value)) {
+    return value.map((item) => adoptImages(item, RawImage));
+  }
+  const isImage = value && typeof value === 'object' && value.width && value.height && value.channels && value.data;
+  return isImage && !(value instanceof RawImage)
+    ? new RawImage(value.data, value.width, value.height, value.channels)
+    : value;
+}
+
 // The result of an image-output task as [JSON structure, ...one Uint8Array per image or tensor]: every RawImage in
 // `value` becomes {$buffer: i, width, height, channels} and every Tensor {$buffer: i, dtype, shape}, so each image
 // crosses the bridge as one buffer. Images are PNG files, or raw pixels with `raw`. A worker has no <canvas>: the
@@ -1572,7 +1584,8 @@ class BrowserRuntime {
       // The failed pipeline is gone either way; a release error must not hide the retry.
     }
     try {
-      const { pipeline } = await loadTransformers();
+      const { pipeline, RawImage } = await loadTransformers();
+      args = args.map((arg) => adoptImages(arg, RawImage));
       const modelId = resolveModelId(this.taskModel).replace(/@main$/, '');
       this.taskPipeline = await this._loadPipelineWithDtypeFallback(pipeline, this.task, modelId, {
         device: 'wasm',

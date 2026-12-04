@@ -1211,6 +1211,26 @@ describe('BrowserRuntime task pipelines', () => {
     });
   });
 
+  it('rebuilds an image of another copy of Transformers.js before the retry runs it', async () => {
+    vi.resetModules();
+    await import('./lmlite.js');
+    const { pipeline, RawImage } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
+    const wasm = vi.fn(async () => [{ label: 'cat' }]);
+    pipeline.mockReset();
+    pipeline.mockResolvedValueOnce(vi.fn()).mockResolvedValueOnce(wasm);
+    const runtime = new globalThis.lmLite.BrowserRuntime({ task: 'object-detection', task_model: 'org/d', backend: 'webgpu' });
+    await runtime.init();
+    runtime.taskPipeline = vi.fn(async () => { throw new Error('Failed to create a WebGPU compute pipeline'); });
+    const old = { data: new Uint8ClampedArray(3), width: 1, height: 1, channels: 3 };  // from the copy before the failure
+
+    await runtime._callTask([old, 'label'], { threshold: 0.05 });
+
+    const [inputs, options] = wasm.mock.calls[0];
+    expect(inputs[0]).toBeInstanceOf(RawImage);
+    expect(inputs[0]).toMatchObject({ width: 1, height: 1, channels: 3 });
+    expect([inputs[1], options]).toEqual(['label', { threshold: 0.05 }]);  // nothing else is touched
+  });
+
   it('does not retry a result that has content, or with backend_fallback false', async () => {
     vi.resetModules();
     await import('./lmlite.js');
