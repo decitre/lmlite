@@ -1094,6 +1094,44 @@ describe('BrowserRuntime task pipelines', () => {
     expect(pipeline).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['an empty list', []],
+    ['empty text', { text: '  ' }],
+    ['a translation with no text', [{ translation_text: '' }]],
+  ])('retries a task on WASM when its WebGPU run returns %s, and returns what WASM gives', async (_, empty) => {
+    vi.resetModules();
+    await import('./lmlite.js');
+    const { pipeline } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
+    pipeline.mockReset();
+    pipeline.mockResolvedValueOnce(vi.fn()).mockResolvedValueOnce(vi.fn(async () => empty));  // WASM is empty too
+    const runtime = new globalThis.lmLite.BrowserRuntime({ task: 'translation', task_model: 'org/t', backend: 'webgpu' });
+    await runtime.init();
+    runtime.taskPipeline = vi.fn(async () => empty);
+
+    expect(await runtime._callTask('hello')).toBe(empty);
+    expect(pipeline).toHaveBeenLastCalledWith('translation', 'org/t', expect.objectContaining({ device: 'wasm' }));
+    expect(runtime.backend).toBe('wasm');
+    expect(runtime.fallbackReason).toBe('WebGPU returned an empty result');
+  });
+
+  it('does not retry a result that has content, or with backend_fallback false', async () => {
+    vi.resetModules();
+    await import('./lmlite.js');
+    const { pipeline } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
+    pipeline.mockReset();
+    pipeline.mockResolvedValue(vi.fn());
+    const Runtime = globalThis.lmLite.BrowserRuntime;
+    const full = new Runtime({ task: 'translation', task_model: 'org/t', backend: 'webgpu' });
+    await full.init();
+    full.taskPipeline = vi.fn(async () => [{ translation_text: 'bonjour' }]);
+    await full._callTask('hello');
+    const off = new Runtime({ task: 'translation', task_model: 'org/t', backend: 'webgpu', backend_fallback: false });
+    await off.init();
+    off.taskPipeline = vi.fn(async () => []);
+    expect(await off._callTask('hello')).toEqual([]);
+    expect(pipeline).toHaveBeenCalledTimes(2);  // the two init() loads only
+  });
+
   it('does not try a larger dtype after an out-of-memory error', async () => {
     const { pipeline } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
     pipeline.mockReset();
