@@ -1415,24 +1415,30 @@ class BrowserRuntime {
   }
 
   async _callTask(...args) {
+    let output;
     try {
-      return await this.taskPipeline(...args);
+      output = await this.taskPipeline(...args);
     } catch (error) {
       if (this.backend === 'webgpu' && isWebGPUFailure(error)) {
         transformersModule = null;
         transformersGeneration += 1;
         if (this.backendFallback) {
-          return await this._retryTaskOnWasm(error, args);
+          return await this._retryTaskOnWasm(String(error?.message ?? error), args);
         }
       }
       throw new Error(`${this.task} failed: ${String(error?.message ?? error)}`, { cause: error });
     }
+    // Some adapters run without an error and return nothing (Adreno 6xx). A truly empty photo or silence costs one
+    // more run on WASM, and WASM's answer is the one returned.
+    if (this.backend === 'webgpu' && this.backendFallback && isEmptyResult(output)) {
+      return await this._retryTaskOnWasm('WebGPU returned an empty result', args);
+    }
+    return output;
   }
 
-  // A WebGPU run that raised: free the pipeline, load the same model on WASM (from the fresh Transformers.js the caller
-  // asked for), run once more. Later runs of this runtime stay on WASM.
-  async _retryTaskOnWasm(error, args) {
-    const reason = String(error?.message ?? error);
+  // A WebGPU run that raised or returned nothing: free the pipeline, load the same model on WASM (from the fresh
+  // Transformers.js the caller asked for after an error), run once more. Later runs of this runtime stay on WASM.
+  async _retryTaskOnWasm(reason, args) {
     console.warn(`WebGPU failed running ${this.task}, using WASM: ${reason}`);
     try {
       await this._release('taskPipeline');
@@ -1456,6 +1462,19 @@ class BrowserRuntime {
         { cause: retryError });
     }
   }
+}
+
+// No result, an empty list, or empty text: what a task returns when nothing ran. Other results (tensors, audio,
+// images, labels) are never called empty.
+function isEmptyResult(output) {
+  if (output == null) {
+    return true;
+  }
+  if (Array.isArray(output)) {
+    return output.every(isEmptyResult);
+  }
+  const text = output.text ?? output.translation_text ?? output.generated_text ?? output.summary_text;
+  return typeof text === 'string' && !text.trim();
 }
 
 // --- Bare ONNX models ---
