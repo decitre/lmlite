@@ -33,7 +33,7 @@ Both run the same Python API and are covered by the browser tests (see [DEVELOPM
 | | xeus-python | Pyodide |
 |:--|:--|:--|
 | What it is | CPython on emscripten, conda packages from emscripten-forge, bridged with `pyjs` | CPython on emscripten, wheels from Pyodide and PyPI, bridged with `pyodide.ffi` |
-| Cross-origin isolation (threaded WASM) | works with pyjs 4.1.0 or later (jl-forge 0.6.0 and later); 137 ms to 50 ms on a long input | works, with the same 2.5 to 3.5 times speedup (see [NATIVE.md](NATIVE.md)) |
+| Cross-origin isolation (threaded WASM) | works with pyjs 4.1.0 or later (jl-forge 0.6.0 and later); 137 ms to 50 ms on a long input | works, with the same 2.5 to 3.5 times speedup (see [cross-origin isolation](explanation/cross-origin-isolation.md)) |
 | Python call overhead | about 0.05 ms per `encode()` | about 0.02 ms per `encode()` |
 | Workarounds in lmLite | a function passed to JavaScript is an object, not a callable; binary widget traits from the browser never reach the kernel (the recording travels as base64); a FreeType font hangs (use `ImageFont.load_default_imagefont()`) | none found |
 | Site build | `jl-forge` solves a conda environment on the first build | `jl-forge` with `uv` and the wheels in `pyproject.toml`; nothing is fetched from PyPI |
@@ -47,7 +47,7 @@ Not measured: kernel start-up time, site size and the kernel's own memory use.
 ## Browsers tested
 
 - **Chromium and Firefox:** the notebooks for images, speech and the microphone run in the real JupyterLab UI with xeus-python (`lab-smoke`, with Playwright's browsers; see [DEVELOPMENT.md](DEVELOPMENT.md)). A user report adds stock Firefox 159 on an Apple-silicon Mac: model downloads, text to speech and the text-to-image recipe on WebGPU worked.
-- **Safari:** Playwright's WebKit is tested for cross-origin isolation (see [NATIVE.md](NATIVE.md)); the notebooks have not been run in Safari on a Mac. On an iPad it was run by hand, see the next section.
+- **Safari:** Playwright's WebKit is tested for cross-origin isolation (see [cross-origin isolation](explanation/cross-origin-isolation.md)); the notebooks have not been run in Safari on a Mac. On an iPad it was run by hand, see the next section.
 - **WebGPU:** needs a hardware adapter. Headless Chromium uses a software adapter without float16 shaders, which is enough for small models but not for the text-to-image recipe.
 
 ### Observed on real devices
