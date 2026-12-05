@@ -8,6 +8,20 @@ In a browser kernel a model runs in onnxruntime-web, on `wasm` or `webgpu`. Outs
 
 The fastest generation dtype depends on the backend: `q4` on WebGPU, `fp16` (or `q8` for files over 2 GB) on WASM, where `q4` is 4 to 8 times slower than `q8`. The default fallback order starts with `q8`, the slowest WebGPU choice, so pass `dtype="q4"` with `backend="webgpu"`. The measurements are in [the model guide](../MODELS.md#generation-dtype-selection). Why WebGPU is still opt-in: [Why WebGPU is not the default](webgpu-default.md).
 
+## When WebGPU fails: why fallback works the way it does
+
+With `backend="webgpu"` and `backend_fallback=True`, lmLite moves to WASM when WebGPU is the problem. [The reference](../reference/parameters.md#webgpu-fallback) lists the cases; this is the reasoning.
+
+- **It tests the error, not the device.** There is no reliable way to ask a browser whether WebGPU will run a model, so lmLite tries it and reads the error. A lost device, a shader or buffer limit and `no available backend found [webgpu]` count as WebGPU failures. Out of memory and fetch errors do not: they fail on WASM too, and a retry would hide a dropped download or a model that is too large. The match is on the wording of the message, so an unusual message is not retried and fails as it did before.
+- **It releases before it retries.** The failed model is freed first, so the WASM copy does not sit next to the half-built WebGPU one. On a small device that matters (see [Memory limits](memory-limits.md)).
+- **It imports a fresh Transformers.js after a failed WebGPU run.** A failed WebGPU run leaves onnxruntime-web in a state where a session created afterwards, even a WASM one, fails with the same error. A fresh copy starts clean. This works for the vendored bundle that the site builds ship; from jsDelivr, onnxruntime-web is a separate module that stays shared, so a package install may still hit the error.
+- **It retries once, and later runs stay on WASM.** A second attempt on WebGPU would pay the failure again on every call. `backend` and `backend_fallback_reason` tell what happened.
+- **Empty output counts as a failure.** On a Galaxy S20 FE, WebGPU detection ran without an error and returned nothing. The price is that a photo with truly nothing in it, or a silent recording, costs one more run on WASM, and WASM's answer is the one you get.
+- **Streamed and cancelled runs are not retried.** A stream has already handed out tokens, and a cancelled run was cancelled on purpose.
+- **A bare `OnnxModel` does not look for empty output,** because a zero-size output can be right for a model lmLite knows nothing about.
+
+What it cannot do: catch a crashed tab or a slow GPU. See [why WebGPU is not the default](webgpu-default.md).
+
 ## Why quantized results differ between backends
 
 Quantized (`q8`/`int8`) embeddings are not bit-identical across backends. These models quantize activations at runtime (`DynamicQuantizeLinear`), and onnxruntime-web and native onnxruntime float kernels differ by about one ulp. Usually that changes nothing, but a value sitting on a rounding edge lands in the next uint8 step, and the error compounds layer after layer. On `Xenova/multilingual-e5-small` q8, most vectors match to `1 - cos < 1e-7`, while a tail of inputs drifts up to about `4e-3`. That is the same size as q8's own error against fp32 (mean `3.5e-3`), and session options (graph optimization level, threads) do not reduce it. If a cosine gate or parity test needs the backends to agree, use `Embedder.create(..., dtype="fp16")` on both: it measured `1 - cos < 1e-7` across backends, sits within `2e-7` of fp32, and is half fp32's size (235 MB vs 470 MB; q8 is 118 MB). fp32 agrees to `1e-12`. Weight-only `q4` also agrees to `1e-12`, but at 399 MB with a larger error against fp32 (mean `1.3e-2`) it is not worth it for e5. Otherwise, leave q8 gates a margin of about `5e-3`. The same applies to greedy generation: int8 GPT-2 logits drift by up to about 1 between backends, enough to pick a different token at a near-tie, while fp32 matches token for token.
