@@ -8,6 +8,7 @@ Why lmLite works the way it does: backends, the Python/JavaScript bridge, and wh
 backends-and-bridge.md
 webgpu-default.md
 memory-limits.md
+cross-origin-isolation.md
 text-to-image.md
 ../RUNTIME.md
 ```

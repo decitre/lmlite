@@ -33,6 +33,7 @@ Notes for using the API:
 - [Backends and the Python/JavaScript bridge](https://raw.githubusercontent.com/decitre/lmlite/main/docs/explanation/backends-and-bridge.md): why results differ across backends and kernels
 - [Why WebGPU is not the default](https://raw.githubusercontent.com/decitre/lmlite/main/docs/explanation/webgpu-default.md): the measurements on a Mac and a phone, and what a default would need
 - [Memory limits in browsers](https://raw.githubusercontent.com/decitre/lmlite/main/docs/explanation/memory-limits.md): why a file fails with bad_alloc, and what lmLite patches
+- [Cross-origin isolation](https://raw.githubusercontent.com/decitre/lmlite/main/docs/explanation/cross-origin-isolation.md): the headers that give threaded WebAssembly, and the speedup per browser
 - [Text to image: a recipe, not a pipeline task](https://raw.githubusercontent.com/decitre/lmlite/main/docs/explanation/text-to-image.md): why it is a notebook recipe, with licence and measurements
 - [Runtime scope](https://raw.githubusercontent.com/decitre/lmlite/main/docs/RUNTIME.md): what lmLite is for, xeus-python or Pyodide, browsers tested
 
