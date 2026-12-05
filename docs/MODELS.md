@@ -90,40 +90,7 @@ To host a bare model with a site, put it at `files/models/<namespace>/<model>/mo
 
 ## Text to image: a recipe, not a pipeline task
 
-Transformers.js 4.3.2 has no text-to-image task. [`ch20_text-to-image.ipynb`](https://github.com/decitre/lmlite/blob/main/notebooks/ch20_text-to-image.ipynb) runs a diffusion model with `OnnxModel` instead: the CLIP tokenizer through `tokenizer()`, three ONNX models on WebGPU, and the scheduler in NumPy.
-
-| Model | Licence | Files |
-|-------|---------|-------|
-| [`schmuell/sd-turbo-ort-web`](https://huggingface.co/schmuell/sd-turbo-ort-web) (SD-Turbo, float16) | **Stability AI Non-Commercial Research Community License**: research and non-commercial use, no production use, not through a hosted service | `unet/model.onnx` 1,733 MB, `text_encoder/model.onnx` 681 MB, `vae_decoder/model.onnx` 99 MB |
-
-Distributing the weights for download (as the Hub does) is allowed; offering them through your own service is not. Do not bundle them into a published site (`jupyterlite -m`): the notebook downloads them into the reader's browser. The original `stabilityai/sd-turbo` now has the newer Community License (July 2024, commercial use allowed below US $1,000,000 revenue, with registration), but this conversion ships the Non-Commercial Research one (November 2023). Under both, the generated images are not under the model's terms. I am not a lawyer: read the licence.
-
-### Measured
-
-Apple M-series Mac, 18 GB, Chromium on the Metal GPU (`shader-f16`, 4 GB buffers), Pyodide 0.29, onnxruntime-web 1.31 dev, weights served locally, 512 x 512, one denoising step. Ranges are three runs on one machine; memory is the resident total of all browser processes.
-
-| | |
-|:--|:--|
-| Download from the Hub | 2.4 GB, 7 minutes |
-| Load | text encoder 2.1 to 2.6 s, UNet 7.0 to 8.2 s, decoder 0.4 to 0.5 s |
-| First image | 2.8 to 4.3 s (shader compilation included) |
-| Next images | 2.5 to 3.4 s |
-| Peak browser memory | 6.6 to 7.2 GB (the renderer 6.2 to 6.6 GB; GPU memory on Apple silicon is shared and mostly not counted) |
-| JavaScript heap | 1.8 to 1.9 GB used, of 3.8 GB |
-| WebAssembly backend | fails to load the UNet: `failed to allocate a buffer of size 1733430199` |
-| Software WebGPU adapter (default headless Chromium) | fails: `Program Transpose requires f16 but the device does not support it` |
-| `OnnxModel.load(..., cache=True)` for the UNet | nothing stored in the Cache API of the test profile (incognito-like, small quota), so it is downloaded again on each kernel; a normal profile was not tested |
-
-### Decision
-
-**Keep it as a documented recipe. Do not add a `text-to-image` task to `pipeline()`, and do not drop it.** A task would promise what lmlite cannot check:
-
-- It needs a hardware GPU with float16 shaders, 1.7 GB buffers and about 7 GB of browser memory: a recent laptop, not most phones or tablets. It fails on WebAssembly and on a software adapter.
-- The 2.4 GB download repeats on every kernel unless the browser stores it.
-- The model is non-commercial, so lmlite cannot ship or host it.
-- Each model family has its own tokenizer padding, scheduler and decoder scaling (here: pad token `!`, Euler with `trailing` spacing, latents scaled by 0.18215): a task needs one implementation per family.
-
-Revisit if a smaller model with a permissive licence appears, or Transformers.js adds a text-to-image pipeline. Not tried: [`danyalmalik/bk-sdm-small-2m-ONNX-WebGPU`](https://huggingface.co/danyalmalik/bk-sdm-small-2m-ONNX-WebGPU) (OpenRAIL-M, 1.4 GB, about 25 steps with guidance), `lwanming/sd-turbo-ort-web` (tagged `openrail`, but the same SD-Turbo weights: a repackaged copy's tag does not change the licence) and `stabilityai/sdxl-turbo` (`other`).
+Transformers.js has no text-to-image task, so `pipeline()` has none either. [`ch20_text-to-image.ipynb`](https://github.com/decitre/lmlite/blob/main/notebooks/ch20_text-to-image.ipynb) runs SD-Turbo with `OnnxModel` on a hardware GPU. The model is licensed for non-commercial research only. The measurements, the licence and why this stays a recipe are in [Text to image: a recipe, not a pipeline task](explanation/text-to-image.md).
 
 ## Text generation (for `LLM.create(generator_model=...)`)
 
@@ -175,11 +142,9 @@ On an iPad (A16) in Safari, a shared WebAssembly memory was accepted at 1 GB and
 - **What lmLite does.** The site builds patch onnxruntime-web to ask for a smaller memory maximum (4, 2, 1 GB, then 512 MB), without which it cannot start there. When the browser refuses 2 GB, `lmlite.js` also creates sessions with weight packing off (`disable_prepacking`), which let DistilGPT-2 `q8` load in a 1 GB heap at the same speed. A package install that loads onnxruntime-web from jsDelivr gets only the second change.
 - **Not measured:** other models and iPads, `fp16` and `q4f16` on WASM, and larger maximums on devices with more memory.
 
-## Downloading and bundling models
+## Downloading models
 
-`LLM.chat(messages)` applies the chat template from the loaded tokenizer configuration and returns only the assistant response, so include `tokenizer_config.json` when hosting or bundling. Without a template, chat uses generic role labels; template errors and unsupported roles are raised, not replaced.
-
-The `hf` Pixi task downloads into `models/<namespace>/<model>/`. Without a file list it downloads the whole repository, including every ONNX variant. Pass filenames after `--` to get only what one dtype needs: the configuration, the complete `tokenizer.json` (so no `vocab.json`, `merges.txt` or `special_tokens_map.json`), and one ONNX file, plus any external `.onnx_data` files the model has. An ONNX file alone is not enough.
+The `hf` Pixi task downloads into `models/<namespace>/<model>/`. Without a file list it downloads the whole repository, including every ONNX variant. Pass filenames after `--` to get only what one dtype needs: the configuration, the complete `tokenizer.json` (so no `vocab.json`, `merges.txt` or `special_tokens_map.json`), one ONNX file, and any external `.onnx_data` files the model has. An ONNX file alone is not enough.
 
 ```bash
 pixi run hf HuggingFaceTB/SmolLM2-360M-Instruct -- \
@@ -192,7 +157,7 @@ pixi run hf HuggingFaceTB/SmolLM2-360M-Instruct -- \
 llm = await LLM.create(generator_model="HuggingFaceTB/SmolLM2-360M-Instruct", dtype="q4")
 ```
 
-The same shape works for the other generation models, with a different ONNX file and `dtype`:
+The same shape works for the other generation models:
 
 | Model | ONNX file | `dtype` | Weights |
 |---|---|---|---|
@@ -203,18 +168,7 @@ The same shape works for the other generation models, with a different ONNX file
 
 The older `decoder_*` files are not needed. TinyLlama `q4` needs no `.onnx_data` file; that variant was not confirmed by the earlier smoke run, which used the default fallback order. Bundling one dtype requires selecting it, since the default order does not include every variant. Downloads add files without removing earlier ones: use a clean directory to bundle only the listed files.
 
-### Build the bundled sites
-
-```bash
-pixi run jupyterlite -m                      # models/ downloaded above
-pixi run jupyterlite -M /path/to/models      # a tree kept elsewhere
-```
-
-The model files are staged under `content-xeus/models/` and `content-pyodide/models/` and published at the site's `files/models/<namespace>/<model>/` URLs. `LLM.create(...)` finds `files/models/manifest.json` and Transformers.js fetches the files directly, bypassing `/drive`, with caching and progress. The build hosts individual files only; loading ZIPs from `local_models_path` and `export_models()` still work.
-
-Sources need a `<namespace>/<model>/config.json` layout (no ZIP-only sources), must stay outside `workspace/`, which the build recreates, and a requested source that is missing or empty fails the build. Bundling grows the site but does not make the JupyterLite runtime or its CDN dependencies offline. Enable gzip or Brotli on the server and keep the original filenames; the build makes no `.gz` files.
-
-If automatic discovery does not apply, pass the absolute models URL as `hosted_models_url` to `LLM.create(...)`, `Embedder.create(...)` or `Classifier.create(...)`. Hosted snapshots support unversioned names and `@main`; other revisions keep the ZIP/Hub behavior. A hosted model never falls back to Hugging Face for a missing file, so choose a dtype you downloaded, and clear the browser model cache after updating a snapshot.
+To put the files in a site (`pixi run jupyterlite -m`), host them elsewhere, or serve them with `hosted_models_url`, see [Hosting Models in JupyterLite](DEVELOPMENT.md#hosting-models-in-jupyterlite) and [Hosted Models Discovery](guides/models-and-cache.md#hosted-models-discovery). `chat()` needs `tokenizer_config.json` for its template ([generate and chat](guides/generate-and-chat.md)).
 
 ## Notes
 
