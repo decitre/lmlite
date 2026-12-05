@@ -31,6 +31,7 @@ Notes for using the API:
 ## Explanation
 
 - [Backends and the Python/JavaScript bridge](https://raw.githubusercontent.com/decitre/lmlite/main/docs/explanation/backends-and-bridge.md): why results differ across backends and kernels
+- [Text to image: a recipe, not a pipeline task](https://raw.githubusercontent.com/decitre/lmlite/main/docs/explanation/text-to-image.md): why it is a notebook recipe, with licence and measurements
 - [Runtime scope](https://raw.githubusercontent.com/decitre/lmlite/main/docs/RUNTIME.md): what lmLite is for, xeus-python or Pyodide, browsers tested
 
 ## Tutorials
