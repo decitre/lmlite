@@ -126,21 +126,7 @@ Seconds to generate 32 greedy tokens in Chrome 156 on an Apple M-series Mac (WAS
 
 The WASM pattern holds in other browsers. SmolLM2-135M on WASM takes 4.9 / 1.0 / 0.69 / 0.61 s in Safari 26.6 and 4.6 / 1.2 / 0.58 / 0.56 s in Firefox 159 (q4 / q8 / fp16 / fp32). On WebGPU, Safari takes 0.58 s with `q4` and 5.8 s with `q8`. These `q4` files are barely smaller than `q8` (larger for SmolLM2-360M): one more reason to skip 4-bit on WASM.
 
-### Limited memory: an iPad running Safari
-
-On an iPad (A16) in Safari, a shared WebAssembly memory was accepted at 1 GB and refused at 2 GB (issue #45); this differs between devices, versions and reloads. onnxruntime-web copies the model file into that heap while creating a session, on WebGPU too, so a file of about 300 MB fails with `std::bad_alloc` ("Can't create a session"). DistilGPT-2 on that iPad:
-
-| dtype | file | result |
-|---|---|---|
-| `q8` | 85 MB | WASM: loads and generates |
-| `fp16` | 165 MB | WebGPU: loads, 24 tokens in 1.9 s |
-| `q4f16` | 165 MB | WebGPU: loads, 24 tokens in 1.5 s |
-| `q4` | 329 MB | WebGPU: `std::bad_alloc` |
-| `fp32` | 330 MB | WebGPU: `std::bad_alloc` |
-
-- **Pass a `dtype` with a small file.** File sizes, not names, tell what fits (DistilGPT-2's `q4` is as large as `fp32`). The default order (`q8`, `int8`, `fp32`) is a poor guess on WebGPU, and a memory error no longer moves on to the next, larger dtype.
-- **What lmLite does.** The site builds patch onnxruntime-web to ask for a smaller memory maximum (4, 2, 1 GB, then 512 MB), without which it cannot start there. When the browser refuses 2 GB, `lmlite.js` also creates sessions with weight packing off (`disable_prepacking`), which let DistilGPT-2 `q8` load in a 1 GB heap at the same speed. A package install that loads onnxruntime-web from jsDelivr gets only the second change.
-- **Not measured:** other models and iPads, `fp16` and `q4f16` on WASM, and larger maximums on devices with more memory.
+On a device with little memory, pass a `dtype` whose file is small: file sizes, not names, tell what fits (see [Memory limits in browsers](explanation/memory-limits.md)).
 
 ## Downloading models
 
