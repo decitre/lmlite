@@ -6,7 +6,7 @@ This page explains why lmLite behaves the way it does across backends and kernel
 
 In a browser kernel a model runs in onnxruntime-web, on `wasm` or `webgpu`. Outside a browser, `pip install 'lmlite[native]'` runs the same ONNX files with native onnxruntime, for fast headless tuning (see [Run natively for tuning](../guides/native-backend.md)). The browser is the source of truth: `tests/browser/test_native_parity.py` checks that the native backend agrees with it.
 
-The fastest generation dtype depends on the backend: `q4` on WebGPU, `fp16` (or `q8` for files over 2 GB) on WASM, where `q4` is 4 to 8 times slower than `q8`. The default fallback order starts with `q8`, the slowest WebGPU choice, so pass `dtype="q4"` with `backend="webgpu"`. The measurements are in [the model guide](../MODELS.md#generation-dtype-selection).
+The fastest generation dtype depends on the backend: `q4` on WebGPU, `fp16` (or `q8` for files over 2 GB) on WASM, where `q4` is 4 to 8 times slower than `q8`. The default fallback order starts with `q8`, the slowest WebGPU choice, so pass `dtype="q4"` with `backend="webgpu"`. The measurements are in [the model guide](../MODELS.md#generation-dtype-selection). Why WebGPU is still opt-in: [Why WebGPU is not the default](webgpu-default.md).
 
 ## Why quantized results differ between backends
 
