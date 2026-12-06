@@ -361,3 +361,39 @@ async def test_a_routed_tool_that_fails_is_an_observation_and_the_router_step_is
 
     assert result.steps[0]["outcome"] == "error" and "offline" in result.steps[0]["detail"]
     assert result.answer == "Sorry, the camera is offline."  # max_steps=1 still allows the model's one reply
+
+
+async def test_a_tool_with_a_message_argument_gets_the_whole_message_and_the_model_only_answers(calls):
+    async def search(query):
+        calls.append(query)
+        return {"hits": [query]}
+
+    tool = model_tool(search, "search", "Search the wiki.", "query", message=True)
+    model = FakeModel(answer("Bram Stoker."))
+    router = EmbeddingRouter(FakeEmbedder(), {"search": ["who wrote Dracula"]})
+    result = await ToolRunner(model, [tool], router=router).run("who wrote Dracula and when?")
+
+    assert calls == ["who wrote Dracula and when?"]
+    assert result.steps[0]["arguments"] == {"query": "who wrote Dracula and when?"} and len(model.seen) == 1
+
+
+async def test_a_tool_without_a_message_argument_still_has_its_arguments_written_by_the_model(tools, calls):
+    model = FakeModel(call("get_weather", city="Rome"), answer("Mild."))
+    await ToolRunner(model, tools, router=EmbeddingRouter(FakeEmbedder(), EXAMPLES)).run("is it rain in Rome")
+
+    assert calls == [("Rome", "celsius")]  # the city, not the whole message
+
+
+def test_a_message_argument_must_be_the_only_required_string_property():
+    schema = {
+        "type": "object",
+        "properties": {"q": {"type": "string"}, "n": {"type": "integer"}},
+        "required": ["q", "n"],
+    }
+    for tool in (
+        Tool("a", "A.", print, schema, "q"),
+        Tool("b", "B.", print, schema, "missing"),
+        Tool("c", "C.", print, schema, "n"),
+    ):
+        with pytest.raises(ValueError, match="message_argument"):
+            ToolRunner(FakeModel(), [tool])

@@ -71,15 +71,19 @@ class Tool:
             (``string``, ``integer``, ``number``, ``boolean``, ``array``, ``object``), ``enum``, ``properties``,
             ``required`` and ``items`` are checked, and once ``properties`` is given, a property that is not listed is
             refused.
+        message_argument: The name of the one string argument that takes the user's whole message, for a tool such as a
+            search whose query is the message. With an ``EmbeddingRouter`` the tool then runs at once, with no model call
+            to write the argument. Leave it ``None`` for a tool whose argument is part of the message (a city).
     """
 
     name: str
     description: str
     func: object
     parameters: dict = field(default_factory=lambda: {"type": "object", "properties": {}})
+    message_argument: str | None = None
 
 
-def model_tool(call, name, description, argument="text"):
+def model_tool(call, name, description, argument="text", *, message=False):
     """Make a tool from an async function of one string, such as a ``Pipeline`` or ``Embedder.embed``.
 
     Args:
@@ -87,6 +91,7 @@ def model_tool(call, name, description, argument="text"):
         name: What the model calls it.
         description: What it does and when to use it.
         argument: The name of the one string argument.
+        message: ``True`` if the argument is the user's whole message (see ``Tool.message_argument``).
 
     Returns:
         A ``Tool`` whose argument is required and is passed to ``call``.
@@ -96,6 +101,7 @@ def model_tool(call, name, description, argument="text"):
         description,
         lambda **arguments: call(arguments[argument]),
         {"type": "object", "properties": {argument: {"type": "string"}}, "required": [argument]},
+        argument if message else None,
     )
 
 
@@ -200,8 +206,8 @@ class ToolRunner:
                 calls it to stop the generation.
             tools: The ``Tool`` objects the model may call, with distinct names.
             router: An ``EmbeddingRouter`` (or anything with ``await route(message)``) that chooses the first tool.
-                When it names a tool with no required argument, the tool runs at once and the model answers from the
-                result: the run starts with step ``0`` of ``AgentResult.steps``, which is not counted in
+                When it names a tool with no required argument, or one whose ``message_argument`` takes the user's
+                message, the tool runs at once and the model answers from the result: the run starts with step ``0`` of ``AgentResult.steps``, which is not counted in
                 ``max_steps``. For a tool with arguments, the model is told which tool to use and writes the
                 arguments. When the router returns ``None`` the model chooses as without a router.
             max_steps: The most model replies in a run, including refused ones.
@@ -211,13 +217,22 @@ class ToolRunner:
 
         Raises:
             ValueError: Two tools share a name, a tool's schema uses a type that is not supported, the router has
-                examples for an unregistered tool, or ``max_steps`` is below 1.
+                examples for an unregistered tool, a ``message_argument`` is not the tool's only required string
+                property, or ``max_steps`` is below 1.
         """
         if max_steps < 1:
             raise ValueError("max_steps must be at least 1.")
         tools = list(tools)  # a generator is read once
         for tool in tools:
             _check_schema(tool.parameters)
+            name = tool.message_argument
+            if name is not None and (
+                tool.parameters.get("properties", {}).get(name, {}).get("type") != "string"
+                or set(tool.parameters.get("required", [])) - {name}
+            ):
+                raise ValueError(
+                    f"{tool.name}: message_argument {name!r} must be a string property and the only required one."
+                )
         self.tools = {tool.name: tool for tool in tools}
         if len(self.tools) != len(tools):
             raise ValueError("Tool names must be distinct.")
@@ -279,8 +294,8 @@ class ToolRunner:
         tool = self.tools.get(name)
         messages = [{"role": "system", "content": self._system(name)}, {"role": "user", "content": question}]
         observed = False  # a tool has run, so the model has something to answer from
-        if tool and not tool.parameters.get("required"):  # nothing to extract from the message
-            arguments = {}
+        if tool and (not tool.parameters.get("required") or tool.message_argument):
+            arguments = {tool.message_argument: question} if tool.message_argument else {}
             step = {"step": 0, "reply": "", "router": name, "tool": name, "arguments": arguments}
             steps.append(step)
             try:
