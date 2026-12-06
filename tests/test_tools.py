@@ -8,7 +8,7 @@ import json
 
 import pytest
 
-from lmlite.tools import Tool, ToolRunner, model_tool
+from lmlite.tools import EmbeddingRouter, Tool, ToolRunner, model_tool
 
 
 class FakeModel:
@@ -267,3 +267,97 @@ async def test_after_a_tool_result_only_prose_counts_as_an_answer(tools, reply):
     result = await ToolRunner(model, tools).run("q")
 
     assert result.steps[1]["outcome"] == "invalid" and result.answer == "fine"
+
+
+class FakeEmbedder:
+    """A unit vector per word in a small vocabulary: two messages are near when they share words."""
+
+    VOCAB = ["rain", "weather", "wiki", "who", "joke", "photo"]
+
+    async def embed(self, text):
+        vector = [float(word in text.lower()) for word in self.VOCAB]
+        norm = sum(x * x for x in vector) ** 0.5 or 1.0
+        return [x / norm for x in vector]
+
+
+EXAMPLES = {
+    "get_weather": ["Will it rain today", "weather in Rome"],
+    "search": ["who wrote Dracula", "wiki Napoleon"],
+    None: ["tell me a joke"],
+}
+
+
+async def test_the_router_picks_the_tool_with_the_nearest_example_and_none_for_no_tool():
+    router = EmbeddingRouter(FakeEmbedder(), EXAMPLES)
+
+    assert await router.route("is there rain in Oslo") == "get_weather"
+    assert await router.route("who painted this") == "search"
+    assert await router.route("a joke please") is None
+
+
+async def test_k_nearest_examples_vote_and_the_nearest_breaks_a_tie():
+    examples = {"a": ["rain", "weather"], "b": ["rain weather"]}  # for "rain weather", b is nearest, then two a
+
+    assert await EmbeddingRouter(FakeEmbedder(), examples, k=1).route("rain weather") == "b"
+    assert await EmbeddingRouter(FakeEmbedder(), examples, k=2).route("rain weather") == "b"  # one each: nearest wins
+    assert await EmbeddingRouter(FakeEmbedder(), examples, k=3).route("rain weather") == "a"  # two votes against one
+
+
+def test_a_router_needs_examples_and_a_positive_k():
+    with pytest.raises(ValueError, match="at least one"):
+        EmbeddingRouter(FakeEmbedder(), {"a": []})
+    with pytest.raises(ValueError, match="k must"):
+        EmbeddingRouter(FakeEmbedder(), EXAMPLES, k=0)
+
+
+def test_a_router_with_examples_for_an_unregistered_tool_is_refused(tools):
+    with pytest.raises(ValueError, match="unregistered"):
+        ToolRunner(FakeModel(), tools[:1], router=EmbeddingRouter(FakeEmbedder(), EXAMPLES))
+
+
+async def test_a_routed_tool_with_no_required_argument_runs_without_the_model_choosing_it(calls):
+    def take_photo():
+        calls.append("photo")
+        return "a photo of two cats"
+
+    tool = Tool("take_photo", "Take a photo.", take_photo)
+    model = FakeModel(answer("Two cats."))
+    router = EmbeddingRouter(FakeEmbedder(), {"take_photo": ["take a photo"], None: ["tell me a joke"]})
+    result = await ToolRunner(model, [tool], router=router).run("please take a photo")
+
+    assert calls == ["photo"]
+    assert [(s["step"], s["outcome"], s.get("router")) for s in result.steps] == [
+        (0, "ok", "take_photo"),
+        (1, "answer", None),
+    ]
+    assert len(model.seen) == 1 and "two cats" in model.seen[0][-1]["content"]  # the model only saw the result
+
+
+async def test_a_routed_tool_that_needs_more_arguments_is_named_to_the_model(tools, calls):
+    model = FakeModel(call("get_weather", city="Rome"), answer("Mild."))
+    router = EmbeddingRouter(FakeEmbedder(), EXAMPLES)
+    result = await ToolRunner(model, tools, router=router).run("is it rain in Rome")
+
+    assert "Use the tool get_weather" in model.seen[0][0]["content"]
+    assert calls == [("Rome", "celsius")] and result.steps[0]["step"] == 1  # no router step
+
+
+async def test_a_message_the_router_sends_to_no_tool_goes_to_the_model_as_without_a_router(tools, calls):
+    model = FakeModel(answer("Why did the chicken cross the road?"))
+    result = await ToolRunner(model, tools, router=EmbeddingRouter(FakeEmbedder(), EXAMPLES)).run("a joke")
+
+    assert calls == [] and result.stopped == "answer" and "Use the tool" not in model.seen[0][0]["content"]
+
+
+async def test_a_routed_tool_that_fails_is_an_observation_and_the_router_step_is_not_counted():
+    def broken():
+        raise RuntimeError("offline")
+
+    model = FakeModel(answer("Sorry, the camera is offline."))
+    router = EmbeddingRouter(FakeEmbedder(), {"take_photo": ["take a photo"]})
+    result = await ToolRunner(model, [Tool("take_photo", "Take a photo.", broken)], router=router, max_steps=1).run(
+        "photo"
+    )
+
+    assert result.steps[0]["outcome"] == "error" and "offline" in result.steps[0]["detail"]
+    assert result.answer == "Sorry, the camera is offline."  # max_steps=1 still allows the model's one reply
