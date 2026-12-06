@@ -22,7 +22,7 @@ class LLM(Session):
     Example:
         .. code-block:: python
 
-            llm = await LLM.create(generator_model="HuggingFaceTB/SmolLM2-360M-Instruct", backend="wasm", dtype="q4")
+            llm = await LLM.create(generator_model="HuggingFaceTB/SmolLM2-360M-Instruct", backend="wasm", dtype="fp16")
             await llm.chat([{"role": "user", "content": "Explain embeddings in simple terms."}])
             async for chunk in llm.chat_stream([{"role": "user", "content": "Hello"}]):
                 print(chunk, end="")

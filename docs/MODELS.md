@@ -140,7 +140,7 @@ pixi run hf HuggingFaceTB/SmolLM2-360M-Instruct -- \
 ```
 
 ```python
-llm = await LLM.create(generator_model="HuggingFaceTB/SmolLM2-360M-Instruct", dtype="q4")
+llm = await LLM.create(generator_model="HuggingFaceTB/SmolLM2-360M-Instruct", backend="webgpu", dtype="q4")
 ```
 
 The same shape works for the other generation models:

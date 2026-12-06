@@ -28,14 +28,14 @@ Inspect a model before loading it:
 ```python
 from lmlite import LLM, model_info
 
-info = await model_info("HuggingFaceTB/SmolLM2-360M-Instruct", backend="wasm", dtype="q4")
+info = await model_info("HuggingFaceTB/SmolLM2-360M-Instruct", backend="wasm", dtype="fp16")
 print(info.cache_status, info.download_bytes)
 for f in info.files:
     print(f["name"], f["size"], f["cached"])
 
 llm = await LLM.create(
     generator_model="HuggingFaceTB/SmolLM2-360M-Instruct",
-    backend="wasm", dtype="q4",
+    backend="wasm", dtype="fp16",
     progress_callback=lambda event: print(event),
 )
 ```
