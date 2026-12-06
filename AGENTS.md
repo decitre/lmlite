@@ -26,7 +26,7 @@ lmLite is browser machine learning from Python: Transformers.js pipelines, bare 
 - **Models:** several tested models are non-commercial (`mms-tts-eng`, `musicgen-small`, SD-Turbo); `docs/MODELS.md` lists the licences. Do not bundle them into a published site.
 - **Local files:** `models/`, `workspace/`, `coverage*`, `build/`, screenshots and `release-notes.md` are untracked. Do not `git add -A` at the root; add paths.
 - **Pull requests:** squash merges. For stacked PRs, retarget the second to `main` once the first merges: GitHub does not do it while the base branch exists, and the merge lands in the old base instead.
-- **Releases:** `bumpver update --minor` commits, tags and pushes to `main`, and publishing a GitHub release uploads to PyPI, which cannot be undone. Do it only when asked.
+- **Releases:** `pixi run python -m bumpver update --minor` (or `pixi run bumpver X.Y.Z` for an explicit version; the `bumpver` task already adds `--set-version`, so `pixi run bumpver update --minor` fails) commits, tags and pushes to `main`, and publishing a GitHub release uploads to PyPI, which cannot be undone. Do it only when asked.
 
 ## Before you open a PR
 
