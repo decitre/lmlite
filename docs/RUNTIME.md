@@ -55,6 +55,7 @@ Not measured: kernel start-up time, site size and the kernel's own memory use.
 One owner's hand runs, mostly single runs and not a test matrix. The issues have the details.
 
 - **iPad (A16), Safari:** WebGPU works (Apple adapter, 44 storage buffers): DETR takes 3 to 4 s per photo on the Space. Model files of about 300 MB fail with `std::bad_alloc` ([memory limits](explanation/memory-limits.md), #45).
+- **iPhone 15, Safari (a tester's report):** WebGPU works and the page is isolated with 4 cores: DETR takes 2.9 s per photo on the Space. In a private tab the app restarts after the first photo (#184).
 - **Galaxy S20 FE, Chrome 158:** the Qualcomm adapter returns **nothing, without an error**. The library retries on WASM (#153); the first photo of a page load pays about 14 s for that. `q4` on WebGPU was slower than `q8` on WASM with a 135M model and crashed the tab with a 360M one (#114, #161). DETR on WASM takes 8.9 s per photo with `image_size=480`, or 2.84 s on the Space, which is cross-origin isolated (#86, #133).
 - **Galaxy S20 FE, Firefox 160:** no WebGPU, so WASM from the start: DETR takes 9.4 s.
 - **Galaxy Tab S10 Lite:** no adapter; WASM takes about 2 s per photo on the Space.
