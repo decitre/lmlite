@@ -34,6 +34,9 @@ Generated from the docstrings. For how to use these, see the [guides](../guides/
 .. autoclass:: lmlite.ToolRunner
    :members:
 
+.. autoclass:: lmlite.EmbeddingRouter
+   :members:
+
 .. autoclass:: lmlite.Tool
 
 .. autofunction:: lmlite.model_tool
