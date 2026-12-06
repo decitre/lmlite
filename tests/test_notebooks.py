@@ -292,6 +292,21 @@ async def test_notebooks_run_in_order_and_dispose_models(path, monkeypatch):
             return next(replies)
 
         monkeypatch.setattr(ExampleLLM, "chat", scripted_chat)
+
+        groups = [
+            ("times", "multiply", "compute"),
+            ("time", "noon"),
+            ("remind", "note", "write"),
+            ("joke", "napoleon", "capital", "story"),
+        ]
+
+        async def keyword_embed(self, text):  # one-hot by keyword group, so the router has something to compare
+            assert not self.disposed and self.config.get("embedding_model")
+            hits = [sum(word in text.lower() for word in group) for group in groups]
+            best = hits.index(max(hits)) if max(hits) else len(groups)
+            return [float(i == best) for i in range(len(groups) + 1)]
+
+        monkeypatch.setattr(ExampleLLM, "embed", keyword_embed)
     onnx_models = []
     if path.name == "ch19_onnx-models.ipynb":
         onnx_models = _fake_onnx_notebook_world(monkeypatch)
@@ -409,6 +424,14 @@ async def test_notebooks_run_in_order_and_dispose_models(path, monkeypatch):
         assert [step["outcome"] for step in checked.steps] == ["invalid", "invalid", "invalid", "ok", "answer"]
         assert namespace["calls"] == [(6, 3)] and checked.answer == "18"
         assert (stuck.stopped, stuck.answer) == ("step_limit", None)
+        assert namespace["routes"] == [
+            ("What is 9 times 8?", "multiply"),
+            ("Do you know the time?", "current_time"),
+            ("Remind me to water the plants", "take_note"),
+            ("Tell me a story", None),
+        ]
+        assert namespace["notes"] == ["Remind me to water the plants"]  # the whole message, saved with no model call
+        assert namespace["routed"].steps[0]["tool"] == "multiply" and "router" not in namespace["routed"].steps[0]
         assert (
             namespace["backend"] == "webgpu" and instances[0].config["backend"] == "webgpu"
         )  # the fake has an adapter
