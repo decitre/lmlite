@@ -256,8 +256,8 @@ async function packImages(value, raw) {
 
 // A WebGPU run that failed leaves onnxruntime-web in a state where a session created afterwards, even a WASM one, fails
 // with the same error. After such a failure the next load imports a fresh copy of Transformers.js, whose onnxruntime-web starts clean.
-// shortcut: that isolates only when onnxruntime-web is inside the file (the vendored bundle); from jsDelivr it is a
-// separate module that stays shared. Upgrade by importing the web build of onnxruntime-web fresh too.
+// It works for the vendored bundle and for jsDelivr alike: the default jsDelivr file is the same self-contained bundle,
+// with onnxruntime-web's JavaScript inside (tests/browser/test_backend_fallback.py runs both paths).
 let transformersGeneration = 0;
 
 const withQuery = (url, ...params) => {
