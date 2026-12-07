@@ -127,6 +127,7 @@ def test_camera_app_shows_the_camera_then_the_objects_with_a_retry_button(site, 
         r"\((wasm|webgpu)( after webgpu failed)?, \d+\.\d s\)", text
     )  # the backend and the time of the detection
     assert "strongest:" in text and "browser:" in text and "adapter:" in text and "camera:" in text  # the Debug box
+    assert "site files (kernel worker):" in text and "storage:" in text  # what a revisit downloads and keeps (#125)
     assert "isolated: False, cores: " in text  # GitHub Pages is not cross-origin isolated: one thread
     vendored = [url for url in requests if "/vendor/transformers/" in url and not url.endswith("version.txt")]
     assert any(url.endswith("version.txt") for url in requests) and vendored
@@ -168,6 +169,7 @@ def test_translator_app_records_then_gives_the_french_text_and_voice_with_a_retr
     assert "English:" in text and "French:" in text and "pays" in text  # "country", in the French sentence
     assert re.search(r"whisper-tiny\.en on (wasm|webgpu): \d+\.\d s", text) and "mms-tts-fra on" in text  # per step
     assert "heard:" in text and "browser:" in text and "recording:" in text  # the Debug box
+    assert "site files (kernel worker):" in text and "storage:" in text
     assert "isolated: False, cores: " in text  # GitHub Pages is not cross-origin isolated
     assert len(voice) == 1 and voice[0]["error"] is None and voice[0]["duration"] > 4
     assert cleared  # Retry starts again
