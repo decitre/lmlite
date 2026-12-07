@@ -77,7 +77,7 @@ The fastest generation dtype depends on the backend: `q4` on WebGPU, `fp16` (or 
 
 What it costs you:
 
-- **It can be much slower.** A pinned `dtype` stays pinned, so a `q4` model that fell back runs on WASM, where `q4` is 4 to 8 times slower than `q8`. Without a pinned `dtype` the default order (`q8`, `int8`, `fp32`) applies on both backends.
+- **It can be much slower.** A pinned `dtype` stays pinned, so a `q4` model that fell back runs on WASM, where `q4` is 4 to 8 times slower than `q8`. Without a pinned `dtype` the default order is `q8`, `int8`, `fp32`; task pipelines on WebGPU try `fp32` first (it measured 2 to 20 times faster than `q8` there, but downloads about 4 times more).
 - **A failure can take longer to show.** A model that fails on both backends loads twice, and the error you get is the WASM one, followed by the WebGPU one.
 - **The backend can differ from what you asked for.** Read `llm.backend` (`Embedder.backend` for the embedding device, `OnnxModel.model_info()["backend"]`) and `backend_fallback_reason`. A message is printed when loading ends, unless `quiet=True`. Pass `backend_fallback=False` for benchmarks, for proofs that inference ran on the GPU, and for parity checks.
 - **A second load can run a small device out of memory** if the failed session's WebGPU buffers are not freed in time (#45).
