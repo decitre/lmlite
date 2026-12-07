@@ -61,6 +61,12 @@ const AUDIO_SAMPLING_RATE = 16000;
 // Dtype order tried when no dtype is configured (generation, classification and task pipelines).
 const DEFAULT_DTYPES = ['q8', 'int8', 'fp32'];
 
+// Task pipelines on WebGPU: q8 is no faster than WASM there (often slower), fp32 is 2 to 20 times faster (#192).
+const TASK_WEBGPU_DTYPES = ['fp32', 'q8', 'int8'];
+// Tasks that do not use the task pipeline loader (generation, classification, embeddings).
+const NON_TASK_PIPELINES = ['text-generation', 'text-classification', 'feature-extraction'];
+const taskDtypes = (device) => (device === 'webgpu' ? TASK_WEBGPU_DTYPES : DEFAULT_DTYPES);
+
 // onnxruntime-web packs the weights of some operators when it creates a session, which needs a heap several times the
 // size of the model. A browser that refuses a shared WebAssembly memory above 1 GB (an iPad running Safari did, #45)
 // cannot grow that far: DistilGPT-2 q8, 85 MB, failed with std::bad_alloc, and it loads in 1 GB without packing, at the
@@ -812,7 +818,8 @@ class BrowserRuntime {
               device,
               ...sourceOptions(taskModelId),
               progress_callback: onProgress(taskModelId)
-            }
+            },
+            taskDtypes(device)
           ),
         });
         this.taskPipeline = value;
@@ -2116,9 +2123,10 @@ async function getModelInfo(modelName, task = null, backend = 'wasm', dtype = nu
     if (!info.dtype && info.task !== 'feature-extraction') {
       // Mirror _loadPipelineWithDtypeFallback; feature-extraction keeps the Transformers.js default.
       const available = await ModelRegistry.get_available_dtypes(modelId, { revision });
-      info.dtype = DEFAULT_DTYPES.find(d => available.includes(d)) ?? null;
+      const order = NON_TASK_PIPELINES.includes(info.task) ? DEFAULT_DTYPES : taskDtypes(backend);
+      info.dtype = order.find(d => available.includes(d)) ?? null;
       if (!info.dtype) {
-        throw new Error(`No ${DEFAULT_DTYPES.join(', ')} ONNX weights found for ${modelId}`);
+        throw new Error(`No ${order.join(', ')} ONNX weights found for ${modelId}`);
       }
     }
     const options = { revision, device: backend, ...(info.dtype ? { dtype: info.dtype } : {}) };

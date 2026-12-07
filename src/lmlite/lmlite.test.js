@@ -594,6 +594,13 @@ describe('BrowserRuntime embedding dtype pinning', () => {
         expect(runtime.fallbackReason).toContain('Too many storage buffers');
       });
 
+      it('loads a task fp32 first on webgpu and q8 first on wasm', async () => {
+        const pipeline = await failOnWebgpu(tooManyBuffers);
+        await new BrowserRuntime({ task: 'translation', task_model: 'org/t', backend: 'webgpu' }).init();
+
+        expect(pipeline.mock.calls.map(c => [c[2].device, c[2].dtype])).toEqual([['webgpu', 'fp32'], ['wasm', 'q8']]);
+      });
+
       it('frees a generator that loaded but failed to warm up before the retry', async () => {
         const { pipeline } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
         const dispose = vi.fn(async () => {});
@@ -2214,6 +2221,13 @@ describe('getModelInfo()', () => {
     expect(info).toMatchObject({ task: null, cache_status: 'unknown' });
     expect(info.error).toContain('No task found on the Hub for org/custom');
     expect(registry.is_pipeline_cached_files).not.toHaveBeenCalled();
+  });
+
+  it('prefers fp32 for a task on webgpu but not for generation', async () => {
+    cachedFlags(true, true);
+    expect((await getModelInfo('org/m', 'translation', 'webgpu')).dtype).toBe('fp32');
+    expect((await getModelInfo('org/m', 'translation', 'wasm')).dtype).toBe('q8');
+    expect((await getModelInfo('org/m', 'text-generation', 'webgpu')).dtype).toBe('q8');
   });
 
   it('leaves feature-extraction on the Transformers.js default dtype', async () => {
