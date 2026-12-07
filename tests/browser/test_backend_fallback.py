@@ -129,3 +129,21 @@ def test_the_library_retries_a_failed_webgpu_run_on_wasm_in_xeus(xeus_site):
     assert result["loaded_on"] == "webgpu"  # the load worked: it is the run that fails
     assert result["backend"] == "wasm" and "simulated WebGPU failure" in result["reason"]
     # the call returned with no error for the caller (a 32 x 24 image has nothing to detect: the count is not checked)
+
+
+# The same two kernels in Pyodide on the plain source server, which has no site build, so Transformers.js comes from
+# jsDelivr: the fresh import must isolate a failed WebGPU run there too (#172).
+def test_a_wasm_load_after_a_failed_webgpu_run_works_from_jsdelivr(source_server):
+    result = run_in_pyodide(source_server, KERNEL_RUN_FAILURE, args=GPU_ARGS)
+    if not result["has_adapter"]:
+        pytest.skip("this browser has no WebGPU adapter: set LMLITE_WEBGPU_ARGS")
+    assert result["webgpu"].startswith("ERR") and "simulated WebGPU failure" in result["webgpu"]
+    assert result["wasm_after"] == "ok"
+
+
+def test_the_library_retries_a_failed_webgpu_run_on_wasm_from_jsdelivr(source_server):
+    result = run_in_pyodide(source_server, KERNEL_LIBRARY_RETRY, args=GPU_ARGS)
+    if not result["has_adapter"]:
+        pytest.skip("this browser has no WebGPU adapter: set LMLITE_WEBGPU_ARGS")
+    assert result["loaded_on"] == "webgpu"
+    assert result["backend"] == "wasm" and "simulated WebGPU failure" in result["reason"]
