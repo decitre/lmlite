@@ -613,10 +613,10 @@ class TestLLMAutoDetect:
 
                     assert mock_js_module.lmLite.loadModelToCache.await_count == 3
                     files_arg = {}
-                    for call in mock_js_module.lmLite.loadModelToCache.await_args_list:
-                        assert call.args[0] == "gpt2"
-                        assert len(call.args[1]) == 1
-                        files_arg.update(call.args[1])
+                    for load in mock_js_module.lmLite.loadModelToCache.await_args_list:
+                        assert load.args[0] == "gpt2"
+                        assert len(load.args[1]) == 1
+                        files_arg.update(load.args[1])
                     assert "config.json" in files_arg
                     assert "vocab.json" in files_arg
                     assert files_arg["onnx/model_quantized.onnx"] == b"onnx"
@@ -666,8 +666,8 @@ class TestLLMAutoDetect:
                     assert "Models ready: 100%" in progress
 
                     files = {}
-                    for call in mock_js_module.lmLite.loadModelToCache.await_args_list:
-                        files.update(call.args[1])
+                    for load in mock_js_module.lmLite.loadModelToCache.await_args_list:
+                        files.update(load.args[1])
                     assert set(files) == {"config.json", "onnx/model.onnx"}
                 finally:
                     if "js" in sys.modules:
