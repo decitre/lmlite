@@ -64,6 +64,8 @@ js.eval('''(() => { for (const name of ['createComputePipeline', 'createComputeP
   };
 } globalThis.__failGpu = true; })()''')
 """
+# dtype="q8" in both kernels: since #195 a task on WebGPU loads fp32 first, which compiles its shaders at load, so the
+# simulated failure would surface in pipeline() and not in the run these tests are about.
 KERNEL_RUN_FAILURE = (
     r"""
 import base64, json, js
@@ -74,7 +76,7 @@ __SIMULATE__
 image = base64.b64decode("%s")
 out = {"has_adapter": has_adapter}
 for label, backend in (("webgpu", "webgpu"), ("wasm_after", "wasm")):
-    detector = await pipeline("object-detection", model="detr-resnet-50", backend=backend, backend_fallback=False, quiet=True)
+    detector = await pipeline("object-detection", model="detr-resnet-50", backend=backend, dtype="q8", backend_fallback=False, quiet=True)
     try:
         await detector(image, threshold=0.6)
         out[label] = "ok"
@@ -105,7 +107,7 @@ from lmlite import pipeline
 has_adapter = bool(await js.eval("(async () => Boolean(await navigator.gpu?.requestAdapter()))()"))
 __SIMULATE__
 image = base64.b64decode("%s")
-detector = await pipeline("object-detection", model="detr-resnet-50", backend="webgpu", quiet=True)
+detector = await pipeline("object-detection", model="detr-resnet-50", backend="webgpu", dtype="q8", quiet=True)
 loaded_on = detector.llm.backend
 detections = await detector(image, threshold=0.05)  # one call: the library retries on WASM itself
 out = {
