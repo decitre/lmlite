@@ -177,20 +177,6 @@
     }
   };
 
-  // src/lmlite/js/similarity.js
-  function cosineSimilarity(a, b) {
-    let dot = 0, normA = 0, normB = 0;
-    for (let i = 0; i < a.length; i++) {
-      dot += a[i] * b[i];
-      normA += a[i] * a[i];
-      normB += b[i] * b[i];
-    }
-    return dot / (Math.sqrt(normA) * Math.sqrt(normB));
-  }
-  function cosineSimilarityBatch(queryVec, docVecs) {
-    return docVecs.map((doc) => cosineSimilarity(queryVec, doc));
-  }
-
   // src/lmlite/js/ids.js
   var DEFAULT_MODEL_NAMESPACE = "Xenova";
   function resolveModelId(modelName) {
@@ -339,6 +325,226 @@
         throw retryError;
       }
     }
+  }
+
+  // src/lmlite/js/tasks.js
+  var IMAGE_OUTPUT_TASKS = ["background-removal", "depth-estimation", "image-segmentation", "image-to-image"];
+  var IMAGE_TASKS = [
+    "image-classification",
+    "zero-shot-image-classification",
+    "image-feature-extraction",
+    "object-detection",
+    ...IMAGE_OUTPUT_TASKS
+  ];
+  var SPEECH_TASKS = ["text-to-speech", "text-to-audio"];
+  var AUDIO_INPUT_TASKS = ["automatic-speech-recognition", "audio-classification"];
+  var SUPPORTED_TASKS = ["zero-shot-classification", ...AUDIO_INPUT_TASKS, "translation", ...IMAGE_TASKS, ...SPEECH_TASKS];
+  function unsupportedTaskError(task) {
+    return new Error(
+      `Unsupported task '${task}'. Supported pipeline tasks are: ${SUPPORTED_TASKS.join(", ")}. Use generate()/chat(), embed() or classify() for text generation, embeddings and text classification.`
+    );
+  }
+  var DEFAULT_DTYPES = ["q8", "int8", "fp32"];
+  var TASK_WEBGPU_DTYPES = ["fp32", "q8", "int8"];
+  var NON_TASK_PIPELINES = ["text-generation", "text-classification", "feature-extraction"];
+  var taskDtypes = (device) => device === "webgpu" ? TASK_WEBGPU_DTYPES : DEFAULT_DTYPES;
+
+  // src/lmlite/js/hub.js
+  async function getModelInfo(modelName, task = null, backend = "wasm", dtype = null) {
+    const [modelId, revision = "main"] = resolveModelId(modelName).split("@", 2);
+    const info = {
+      model_id: modelId,
+      revision,
+      task: task ?? null,
+      backend,
+      dtype: dtype ?? null,
+      cache_status: "unknown",
+      download_bytes: null,
+      files: [],
+      error: null
+    };
+    try {
+      const { ModelRegistry, env } = await loadTransformers();
+      env.useBrowserCache = true;
+      if (!info.task) {
+        info.task = await getModelTask(modelId);
+        if (!info.task) {
+          throw new Error(`No task found on the Hub for ${modelId}; pass task explicitly`);
+        }
+      }
+      if (!info.dtype && info.task !== "feature-extraction") {
+        const available = await ModelRegistry.get_available_dtypes(modelId, { revision });
+        const order = NON_TASK_PIPELINES.includes(info.task) ? DEFAULT_DTYPES : taskDtypes(backend);
+        info.dtype = order.find((d) => available.includes(d)) ?? null;
+        if (!info.dtype) {
+          throw new Error(`No ${order.join(", ")} ONNX weights found for ${modelId}`);
+        }
+      }
+      const options = { revision, device: backend, ...info.dtype ? { dtype: info.dtype } : {} };
+      const { files } = await ModelRegistry.is_pipeline_cached_files(info.task, modelId, options);
+      info.files = files.map(({ file, cached }) => ({ name: file, size: null, cached }));
+      if (typeof caches !== "undefined") {
+        const cachedCount = files.filter((f) => f.cached).length;
+        info.cache_status = cachedCount === files.length ? "cached" : cachedCount ? "partial" : "not_cached";
+      }
+      const sizes = await Promise.allSettled(
+        files.map(({ file }) => ModelRegistry.get_file_metadata(modelId, file, { revision }))
+      );
+      sizes.forEach((result, i) => {
+        info.files[i].size = result.value?.size ?? null;
+      });
+      if (info.files.every((f) => f.size !== null)) {
+        info.download_bytes = info.files.reduce((total, f) => total + f.size, 0);
+      }
+    } catch (error) {
+      info.error = String(error?.message ?? error);
+    }
+    return info;
+  }
+  async function fetchHubModel(modelId, timeoutMs = null) {
+    try {
+      const url = `https://huggingface.co/api/models/${modelId}`;
+      const response = await fetch(url, timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : void 0);
+      if (!response.ok) {
+        console.warn(`Failed to fetch model info: ${response.status} ${response.statusText}`);
+        return null;
+      }
+      return await response.json();
+    } catch (error) {
+      console.warn(`Error fetching model info for ${modelId}:`, error);
+      return null;
+    }
+  }
+  async function getModelLatestRevision(modelId) {
+    return (await fetchHubModel(modelId))?.sha || null;
+  }
+  async function getModelTask(modelName) {
+    return (await fetchHubModel(resolveModelId(modelName).split("@")[0], 5e3))?.pipeline_tag ?? null;
+  }
+
+  // src/lmlite/js/cache.js
+  async function isModelCached(modelName) {
+    const cacheNames = await caches.keys();
+    const candidates = modelIdCandidates(modelName);
+    for (const cacheName of cacheNames) {
+      const cache = await caches.open(cacheName);
+      const requests = await cache.keys();
+      const hasModel = requests.some(
+        (request) => candidates.some((candidate) => request.url.includes(candidate))
+      );
+      if (hasModel) {
+        return true;
+      }
+    }
+    return false;
+  }
+  async function loadModelToCache(modelName, files) {
+    const cacheNames = await caches.keys();
+    const modelId = resolveModelId(modelName);
+    const cacheName = cacheNames.find(
+      (n) => n.includes("transformers") || n.includes("huggingface")
+    ) || "transformers-cache";
+    const cache = await caches.open(cacheName);
+    let count = 0;
+    for (const [filename, data] of Object.entries(files)) {
+      const url = `https://huggingface.co/${modelId}/resolve/main/${filename}`;
+      await cache.put(url, new Response(data, {
+        status: 200,
+        // Content-Length lets getModelInfo() report sizes of injected files.
+        headers: { "Content-Type": "application/octet-stream", "Content-Length": String(data.byteLength ?? data.length) }
+      }));
+      console.log(`Cached: ${url} (${data.length} bytes)`);
+      count++;
+    }
+    console.log(`Loaded ${count} files for ${modelId} into browser cache`);
+  }
+  async function modelCacheNames() {
+    return (await caches.keys()).filter((name) => {
+      const lowerName = name.toLowerCase();
+      return lowerName.includes("transformers") || lowerName.includes("huggingface") || lowerName.includes("onnx");
+    });
+  }
+  async function getCachedModels() {
+    if (typeof caches === "undefined") {
+      return null;
+    }
+    const groups = /* @__PURE__ */ new Map();
+    for (const cacheName of await modelCacheNames()) {
+      const cache = await caches.open(cacheName);
+      for (const request of await cache.keys()) {
+        const match = new URL(request.url).pathname.match(/^\/([^/]+\/[^/]+)\/resolve\/([^/]+)\/(.+)$/);
+        const [modelId, revision, file] = match ? match.slice(1) : [null, null, request.url];
+        const key = `${modelId}@${revision}`;
+        if (!groups.has(key)) {
+          groups.set(key, { model_id: modelId, revision, model_type: null, task: null, files: [], file_sizes: {}, size: 0 });
+        }
+        const group = groups.get(key);
+        group.files.push(file);
+        const response = await cache.match(request);
+        const length = response?.headers.get("content-length");
+        group.file_sizes[file] = length == null ? null : Number(length);
+        group.size = group.size === null || length == null ? null : group.size + Number(length);
+        if (modelId && file === "config.json") {
+          group.model_type = (await response.json().catch(() => null))?.model_type ?? null;
+        }
+      }
+    }
+    await Promise.all([...groups.values()].filter((g) => g.model_id).map(async (group) => {
+      group.task = await getModelTask(group.model_id);
+    }));
+    return [...groups.values()];
+  }
+  async function clearModelCacheEntries(modelName) {
+    const modelId = resolveModelId(modelName.split("@")[0]);
+    const prefix = `/${modelId}/resolve/`;
+    const deletedFiles = [];
+    for (const cacheName of await modelCacheNames()) {
+      const cache = await caches.open(cacheName);
+      for (const request of await cache.keys()) {
+        if (new URL(request.url).pathname.startsWith(prefix) && await cache.delete(request)) {
+          deletedFiles.push(request.url);
+        }
+      }
+    }
+    return { model_id: modelId, deleted_files: deletedFiles };
+  }
+  async function clearModelCache(modelName = null) {
+    if (modelName) {
+      return clearModelCacheEntries(modelName);
+    }
+    const deletedCaches = [];
+    const deletedDatabases = [];
+    const knownDatabaseNames = ["transformers-cache", "transformers_cache", "huggingface-assets", "transformers.js"];
+    for (const cacheName of await modelCacheNames()) {
+      if (await caches.delete(cacheName)) {
+        deletedCaches.push(cacheName);
+      }
+    }
+    const candidateDatabaseNames = new Set(knownDatabaseNames);
+    if (typeof indexedDB.databases === "function") {
+      const runtimeDatabases = await indexedDB.databases();
+      for (const db of runtimeDatabases) {
+        if (db?.name) {
+          candidateDatabaseNames.add(db.name);
+        }
+      }
+    }
+    for (const dbName of candidateDatabaseNames) {
+      const lowerName = dbName.toLowerCase();
+      if (lowerName.includes("transformers") || lowerName.includes("huggingface") || lowerName.includes("onnx")) {
+        await new Promise((resolve) => {
+          const request = indexedDB.deleteDatabase(dbName);
+          request.onsuccess = () => resolve();
+          request.onerror = () => resolve();
+          request.onblocked = () => resolve();
+        });
+        deletedDatabases.push(dbName);
+      }
+    }
+    return {
+      deleted_caches: deletedCaches,
+      deleted_databases: deletedDatabases
+    };
   }
 
   // src/lmlite/js/hosted.js
@@ -494,27 +700,257 @@
     processor.size = { ...size, shortest_edge: edge, ...longest };
   }
 
-  // src/lmlite/js/tasks.js
-  var IMAGE_OUTPUT_TASKS = ["background-removal", "depth-estimation", "image-segmentation", "image-to-image"];
-  var IMAGE_TASKS = [
-    "image-classification",
-    "zero-shot-image-classification",
-    "image-feature-extraction",
-    "object-detection",
-    ...IMAGE_OUTPUT_TASKS
-  ];
-  var SPEECH_TASKS = ["text-to-speech", "text-to-audio"];
-  var AUDIO_INPUT_TASKS = ["automatic-speech-recognition", "audio-classification"];
-  var SUPPORTED_TASKS = ["zero-shot-classification", ...AUDIO_INPUT_TASKS, "translation", ...IMAGE_TASKS, ...SPEECH_TASKS];
-  function unsupportedTaskError(task) {
-    return new Error(
-      `Unsupported task '${task}'. Supported pipeline tasks are: ${SUPPORTED_TASKS.join(", ")}. Use generate()/chat(), embed() or classify() for text generation, embeddings and text classification.`
-    );
+  // src/lmlite/js/onnx.js
+  var ortModule = null;
+  function loadOrt() {
+    ortModule ??= (async () => {
+      const { env } = await loadTransformers();
+      const onnx = env.backends.onnx;
+      const file = "ort.webgpu.min.mjs";
+      const root = siteRoot();
+      let ort = null;
+      if (root) {
+        const base = `${root}vendor/transformers/`;
+        const version = await vendorVersion(base);
+        try {
+          ort = await import(withQuery(base + file, version && `rev=${version}`));
+        } catch {
+          warnVendorMissing(version, file);
+        }
+      }
+      ort ??= await import(`https://cdn.jsdelivr.net/npm/onnxruntime-web@${onnx.versions.web}/dist/${file}`);
+      ort.env.wasm.wasmPaths = onnx.wasm.wasmPaths;
+      return ort;
+    })().catch((error) => {
+      ortModule = null;
+      throw error;
+    });
+    return ortModule;
   }
-  var DEFAULT_DTYPES = ["q8", "int8", "fp32"];
-  var TASK_WEBGPU_DTYPES = ["fp32", "q8", "int8"];
-  var NON_TASK_PIPELINES = ["text-generation", "text-classification", "feature-extraction"];
-  var taskDtypes = (device) => device === "webgpu" ? TASK_WEBGPU_DTYPES : DEFAULT_DTYPES;
+  var TENSOR_ARRAYS = {
+    float32: Float32Array,
+    float64: Float64Array,
+    int8: Int8Array,
+    uint8: Uint8Array,
+    int16: Int16Array,
+    uint16: Uint16Array,
+    int32: Int32Array,
+    uint32: Uint32Array,
+    int64: BigInt64Array,
+    uint64: BigUint64Array,
+    bool: Uint8Array,
+    // Float16Array where the browser has it; onnxruntime-web also takes the raw half-float bits.
+    float16: globalThis.Float16Array ?? Uint16Array
+  };
+  var OnnxModel = class {
+    // `reloadOnWasm`, when given, makes a WASM session of the same model for a WebGPU run that fails.
+    constructor(session, info, reloadOnWasm = null) {
+      this.session = session;
+      this.info = info;
+      this.reloadOnWasm = reloadOnWasm;
+    }
+    // JSON, so the description crosses both Python bridges.
+    describe() {
+      return JSON.stringify(this.info);
+    }
+    // `meta` is JSON [{name, dtype, dims}]; `buffers` holds one Uint8Array of raw little-endian values per input.
+    // Returns [JSON [{name, dtype, dims}], ...one Uint8Array per output].
+    async run(meta, buffers) {
+      const ort = await loadOrt();
+      const feeds = {};
+      JSON.parse(meta).forEach(({ name, dtype, dims }, i) => {
+        const Array_ = TENSOR_ARRAYS[dtype];
+        if (!Array_) {
+          throw new TypeError(`Unsupported dtype '${dtype}' for input '${name}'.`);
+        }
+        const copy = new Uint8Array(buffers[i]);
+        feeds[name] = new ort.Tensor(dtype, new Array_(copy.buffer), dims);
+      });
+      try {
+        return await this._execute(feeds);
+      } catch (error) {
+        if (!this.reloadOnWasm || this.info.backend !== "webgpu" || !isWebGPUFailure(error)) {
+          throw error;
+        }
+        const reason = String(error?.message ?? error);
+        console.warn(`WebGPU failed running the ONNX model, using WASM: ${reason}`);
+        try {
+          await this.session.release();
+        } catch {
+        }
+        try {
+          this.session = await this.reloadOnWasm();
+          this.reloadOnWasm = null;
+          Object.assign(this.info, { backend: "wasm", execution_provider: "wasm", backend_fallback_reason: reason });
+          return await this._execute(feeds);
+        } catch (retryError) {
+          retryError.message = `${retryError.message} (WebGPU had failed first: ${reason})`;
+          throw retryError;
+        }
+      }
+    }
+    async _execute(feeds) {
+      const results = await this.session.run(feeds);
+      const described = [];
+      const outputs = [];
+      for (const name of this.session.outputNames) {
+        const tensor = results[name];
+        const data = await tensor.getData();
+        described.push({ name, dtype: tensor.type, dims: [...tensor.dims] });
+        outputs.push(new Uint8Array(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength)));
+        tensor.dispose?.();
+      }
+      return [JSON.stringify(described), ...outputs];
+    }
+    async dispose() {
+      await this.session?.release();
+      this.session = null;
+    }
+  };
+  function describeValues(metadata, names) {
+    const byName = new Map((metadata ?? []).map((value) => [value.name, value]));
+    return names.map((name) => {
+      const { type = null, shape = null } = byName.get(name) ?? {};
+      return { name, dtype: type, shape };
+    });
+  }
+  var ONNX_CACHE = "lmlite-onnx-models";
+  async function sha256Hex(bytes) {
+    if (!globalThis.crypto?.subtle) {
+      return null;
+    }
+    return [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  }
+  async function fetchOnnxBytes(url, expected, useCache) {
+    const cache = useCache && typeof caches !== "undefined" ? await caches.open(ONNX_CACHE) : null;
+    const hit = await cache?.match(url);
+    if (hit) {
+      const bytes2 = new Uint8Array(await hit.arrayBuffer());
+      const hash2 = hit.headers.get("x-lmlite-sha256") || await sha256Hex(bytes2);
+      if (!expected || hash2 === expected) {
+        return { bytes: bytes2, sha256: hash2, cache: "cached" };
+      }
+      await cache.delete(url);
+    }
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error(`${response.status} ${response.statusText} for ${url}`);
+    }
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    const hash = await sha256Hex(bytes);
+    if (expected && hash !== expected) {
+      throw new Error(`SHA-256 mismatch for ${url}: expected ${expected}, got ${hash}`);
+    }
+    let stored = null;
+    try {
+      await cache?.put(url, new Response(bytes, { headers: { "x-lmlite-sha256": hash ?? "" } }));
+      stored = cache ? "downloaded" : null;
+    } catch {
+    }
+    return { bytes, sha256: hash, cache: stored };
+  }
+  async function loadOnnxModel(source, backend = "wasm", expectedSha256 = null, useCache = true, backendFallback = true) {
+    const ort = await loadOrt();
+    let loaded;
+    let kept = null;
+    if (typeof source === "string") {
+      loaded = await fetchOnnxBytes(source, expectedSha256, useCache);
+    } else {
+      const bytes = kept = new Uint8Array(source);
+      loaded = { bytes, sha256: await sha256Hex(bytes), cache: null };
+      if (expectedSha256 && loaded.sha256 !== expectedSha256) {
+        throw new Error(`SHA-256 mismatch: expected ${expectedSha256}, got ${loaded.sha256}`);
+      }
+    }
+    const { value: session, backend: used, reason } = await loadWithBackendFallback({
+      device: backend,
+      enabled: backendFallback,
+      what: "the ONNX model",
+      load: (device) => ort.InferenceSession.create(loaded.bytes, { executionProviders: [device], ...limitedHeap() ? PACKING_OFF : {} })
+    });
+    const sessionOptions = { executionProviders: ["wasm"], ...limitedHeap() ? PACKING_OFF : {} };
+    const reloadOnWasm = used === "webgpu" && backendFallback ? async () => ort.InferenceSession.create(kept ?? (await fetchOnnxBytes(source, expectedSha256, useCache)).bytes, sessionOptions) : null;
+    return new OnnxModel(session, {
+      backend: used,
+      execution_provider: used,
+      // one provider is requested, so creation succeeding means it is the one used
+      backend_fallback_reason: reason,
+      sha256: loaded.sha256,
+      size: loaded.bytes.byteLength,
+      cache_status: loaded.cache,
+      inputs: describeValues(session.inputMetadata, session.inputNames),
+      outputs: describeValues(session.outputMetadata, session.outputNames)
+    }, reloadOnWasm);
+  }
+
+  // src/lmlite/js/similarity.js
+  function cosineSimilarity(a, b) {
+    let dot = 0, normA = 0, normB = 0;
+    for (let i = 0; i < a.length; i++) {
+      dot += a[i] * b[i];
+      normA += a[i] * a[i];
+      normB += b[i] * b[i];
+    }
+    return dot / (Math.sqrt(normA) * Math.sqrt(normB));
+  }
+  function cosineSimilarityBatch(queryVec, docVecs) {
+    return docVecs.map((doc) => cosineSimilarity(queryVec, doc));
+  }
+
+  // src/lmlite/js/tokenizer.js
+  async function fetchTokenizerFile(url, optional = false) {
+    const response = await fetch(url);
+    if (optional && response.status === 404) {
+      return {};
+    }
+    if (!response.ok) {
+      throw new Error(`${response.status} ${response.statusText} for ${url}`);
+    }
+    return response.json();
+  }
+  async function loadTokenizer(modelName = null, tokenizerJson = null, tokenizerConfig = null, hostedModelsUrl = null) {
+    try {
+      let jsonUrl, configUrl;
+      if (modelName) {
+        const [modelId, revision = "main"] = resolveModelId(modelName).split("@", 2);
+        const base = await getHostedModelBase(modelName, hostedModelsUrl);
+        const root = base ? new URL(`${modelId}/`, base).href : `https://huggingface.co/${modelId}/resolve/${revision}/`;
+        [jsonUrl, configUrl] = [`${root}tokenizer.json`, `${root}tokenizer_config.json`];
+      } else {
+        const resolve = (path) => {
+          const url = new URL(path, siteRoot() ?? globalThis.location?.href);
+          if (!["http:", "https:"].includes(url.protocol)) {
+            throw new Error(`tokenizer files must be HTTP(S) URLs, got ${url.href}`);
+          }
+          return url.href;
+        };
+        jsonUrl = resolve(tokenizerJson);
+        configUrl = tokenizerConfig ? resolve(tokenizerConfig) : null;
+      }
+      const [transformers, json, config] = await Promise.all([
+        loadTransformers(),
+        fetchTokenizerFile(jsonUrl),
+        // A model without tokenizer_config.json still tokenizes from tokenizer.json alone.
+        configUrl ? fetchTokenizerFile(configUrl, Boolean(modelName)) : {}
+      ]);
+      const { PreTrainedTokenizer } = transformers;
+      const name = config.tokenizer_class?.replace(/Fast$/, "");
+      const named = name ? transformers[name] : null;
+      const Tokenizer = named?.prototype instanceof PreTrainedTokenizer ? named : PreTrainedTokenizer;
+      const tokenizer = new Tokenizer(json, config);
+      return {
+        vocab_size: tokenizer.get_vocab().size,
+        // JSON keeps ids plain Python ints across both kernel bridges.
+        encode: (text, addSpecialTokens = false) => JSON.stringify(tokenizer.encode(text, { add_special_tokens: addSpecialTokens })),
+        decode: (ids) => tokenizer.decode(JSON.parse(ids))
+      };
+    } catch (error) {
+      throw new Error(
+        `Failed to load tokenizer from '${modelName ?? tokenizerJson}': ${String(error?.message ?? error)}`,
+        { cause: error }
+      );
+    }
+  }
 
   // src/lmlite/js/tokens.js
   function tokenDistribution(logits, n) {
@@ -1496,436 +1932,8 @@
     const text = output.text ?? output.translation_text ?? output.generated_text ?? output.summary_text;
     return typeof text === "string" && !text.trim();
   }
-  var ortModule = null;
-  function loadOrt() {
-    ortModule ??= (async () => {
-      const { env } = await loadTransformers();
-      const onnx = env.backends.onnx;
-      const file = "ort.webgpu.min.mjs";
-      const root = siteRoot();
-      let ort = null;
-      if (root) {
-        const base = `${root}vendor/transformers/`;
-        const version = await vendorVersion(base);
-        try {
-          ort = await import(withQuery(base + file, version && `rev=${version}`));
-        } catch {
-          warnVendorMissing(version, file);
-        }
-      }
-      ort ??= await import(`https://cdn.jsdelivr.net/npm/onnxruntime-web@${onnx.versions.web}/dist/${file}`);
-      ort.env.wasm.wasmPaths = onnx.wasm.wasmPaths;
-      return ort;
-    })().catch((error) => {
-      ortModule = null;
-      throw error;
-    });
-    return ortModule;
-  }
-  var TENSOR_ARRAYS = {
-    float32: Float32Array,
-    float64: Float64Array,
-    int8: Int8Array,
-    uint8: Uint8Array,
-    int16: Int16Array,
-    uint16: Uint16Array,
-    int32: Int32Array,
-    uint32: Uint32Array,
-    int64: BigInt64Array,
-    uint64: BigUint64Array,
-    bool: Uint8Array,
-    // Float16Array where the browser has it; onnxruntime-web also takes the raw half-float bits.
-    float16: globalThis.Float16Array ?? Uint16Array
-  };
-  var OnnxModel = class {
-    // `reloadOnWasm`, when given, makes a WASM session of the same model for a WebGPU run that fails.
-    constructor(session, info, reloadOnWasm = null) {
-      this.session = session;
-      this.info = info;
-      this.reloadOnWasm = reloadOnWasm;
-    }
-    // JSON, so the description crosses both Python bridges.
-    describe() {
-      return JSON.stringify(this.info);
-    }
-    // `meta` is JSON [{name, dtype, dims}]; `buffers` holds one Uint8Array of raw little-endian values per input.
-    // Returns [JSON [{name, dtype, dims}], ...one Uint8Array per output].
-    async run(meta, buffers) {
-      const ort = await loadOrt();
-      const feeds = {};
-      JSON.parse(meta).forEach(({ name, dtype, dims }, i) => {
-        const Array_ = TENSOR_ARRAYS[dtype];
-        if (!Array_) {
-          throw new TypeError(`Unsupported dtype '${dtype}' for input '${name}'.`);
-        }
-        const copy = new Uint8Array(buffers[i]);
-        feeds[name] = new ort.Tensor(dtype, new Array_(copy.buffer), dims);
-      });
-      try {
-        return await this._execute(feeds);
-      } catch (error) {
-        if (!this.reloadOnWasm || this.info.backend !== "webgpu" || !isWebGPUFailure(error)) {
-          throw error;
-        }
-        const reason = String(error?.message ?? error);
-        console.warn(`WebGPU failed running the ONNX model, using WASM: ${reason}`);
-        try {
-          await this.session.release();
-        } catch {
-        }
-        try {
-          this.session = await this.reloadOnWasm();
-          this.reloadOnWasm = null;
-          Object.assign(this.info, { backend: "wasm", execution_provider: "wasm", backend_fallback_reason: reason });
-          return await this._execute(feeds);
-        } catch (retryError) {
-          retryError.message = `${retryError.message} (WebGPU had failed first: ${reason})`;
-          throw retryError;
-        }
-      }
-    }
-    async _execute(feeds) {
-      const results = await this.session.run(feeds);
-      const described = [];
-      const outputs = [];
-      for (const name of this.session.outputNames) {
-        const tensor = results[name];
-        const data = await tensor.getData();
-        described.push({ name, dtype: tensor.type, dims: [...tensor.dims] });
-        outputs.push(new Uint8Array(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength)));
-        tensor.dispose?.();
-      }
-      return [JSON.stringify(described), ...outputs];
-    }
-    async dispose() {
-      await this.session?.release();
-      this.session = null;
-    }
-  };
-  function describeValues(metadata, names) {
-    const byName = new Map((metadata ?? []).map((value) => [value.name, value]));
-    return names.map((name) => {
-      const { type = null, shape = null } = byName.get(name) ?? {};
-      return { name, dtype: type, shape };
-    });
-  }
-  var ONNX_CACHE = "lmlite-onnx-models";
-  async function sha256Hex(bytes) {
-    if (!globalThis.crypto?.subtle) {
-      return null;
-    }
-    return [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-  }
-  async function fetchOnnxBytes(url, expected, useCache) {
-    const cache = useCache && typeof caches !== "undefined" ? await caches.open(ONNX_CACHE) : null;
-    const hit = await cache?.match(url);
-    if (hit) {
-      const bytes2 = new Uint8Array(await hit.arrayBuffer());
-      const hash2 = hit.headers.get("x-lmlite-sha256") || await sha256Hex(bytes2);
-      if (!expected || hash2 === expected) {
-        return { bytes: bytes2, sha256: hash2, cache: "cached" };
-      }
-      await cache.delete(url);
-    }
-    const response = await fetch(url);
-    if (!response.ok) {
-      throw new Error(`${response.status} ${response.statusText} for ${url}`);
-    }
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    const hash = await sha256Hex(bytes);
-    if (expected && hash !== expected) {
-      throw new Error(`SHA-256 mismatch for ${url}: expected ${expected}, got ${hash}`);
-    }
-    let stored = null;
-    try {
-      await cache?.put(url, new Response(bytes, { headers: { "x-lmlite-sha256": hash ?? "" } }));
-      stored = cache ? "downloaded" : null;
-    } catch {
-    }
-    return { bytes, sha256: hash, cache: stored };
-  }
-  async function loadOnnxModel(source, backend = "wasm", expectedSha256 = null, useCache = true, backendFallback = true) {
-    const ort = await loadOrt();
-    let loaded;
-    let kept = null;
-    if (typeof source === "string") {
-      loaded = await fetchOnnxBytes(source, expectedSha256, useCache);
-    } else {
-      const bytes = kept = new Uint8Array(source);
-      loaded = { bytes, sha256: await sha256Hex(bytes), cache: null };
-      if (expectedSha256 && loaded.sha256 !== expectedSha256) {
-        throw new Error(`SHA-256 mismatch: expected ${expectedSha256}, got ${loaded.sha256}`);
-      }
-    }
-    const { value: session, backend: used, reason } = await loadWithBackendFallback({
-      device: backend,
-      enabled: backendFallback,
-      what: "the ONNX model",
-      load: (device) => ort.InferenceSession.create(loaded.bytes, { executionProviders: [device], ...limitedHeap() ? PACKING_OFF : {} })
-    });
-    const sessionOptions = { executionProviders: ["wasm"], ...limitedHeap() ? PACKING_OFF : {} };
-    const reloadOnWasm = used === "webgpu" && backendFallback ? async () => ort.InferenceSession.create(kept ?? (await fetchOnnxBytes(source, expectedSha256, useCache)).bytes, sessionOptions) : null;
-    return new OnnxModel(session, {
-      backend: used,
-      execution_provider: used,
-      // one provider is requested, so creation succeeding means it is the one used
-      backend_fallback_reason: reason,
-      sha256: loaded.sha256,
-      size: loaded.bytes.byteLength,
-      cache_status: loaded.cache,
-      inputs: describeValues(session.inputMetadata, session.inputNames),
-      outputs: describeValues(session.outputMetadata, session.outputNames)
-    }, reloadOnWasm);
-  }
-  async function isModelCached(modelName) {
-    const cacheNames = await caches.keys();
-    const candidates = modelIdCandidates(modelName);
-    for (const cacheName of cacheNames) {
-      const cache = await caches.open(cacheName);
-      const requests = await cache.keys();
-      const hasModel = requests.some(
-        (request) => candidates.some((candidate) => request.url.includes(candidate))
-      );
-      if (hasModel) {
-        return true;
-      }
-    }
-    return false;
-  }
-  async function loadModelToCache(modelName, files) {
-    const cacheNames = await caches.keys();
-    const modelId = resolveModelId(modelName);
-    const cacheName = cacheNames.find(
-      (n) => n.includes("transformers") || n.includes("huggingface")
-    ) || "transformers-cache";
-    const cache = await caches.open(cacheName);
-    let count = 0;
-    for (const [filename, data] of Object.entries(files)) {
-      const url = `https://huggingface.co/${modelId}/resolve/main/${filename}`;
-      await cache.put(url, new Response(data, {
-        status: 200,
-        // Content-Length lets getModelInfo() report sizes of injected files.
-        headers: { "Content-Type": "application/octet-stream", "Content-Length": String(data.byteLength ?? data.length) }
-      }));
-      console.log(`Cached: ${url} (${data.length} bytes)`);
-      count++;
-    }
-    console.log(`Loaded ${count} files for ${modelId} into browser cache`);
-  }
-  async function modelCacheNames() {
-    return (await caches.keys()).filter((name) => {
-      const lowerName = name.toLowerCase();
-      return lowerName.includes("transformers") || lowerName.includes("huggingface") || lowerName.includes("onnx");
-    });
-  }
-  async function getCachedModels() {
-    if (typeof caches === "undefined") {
-      return null;
-    }
-    const groups = /* @__PURE__ */ new Map();
-    for (const cacheName of await modelCacheNames()) {
-      const cache = await caches.open(cacheName);
-      for (const request of await cache.keys()) {
-        const match = new URL(request.url).pathname.match(/^\/([^/]+\/[^/]+)\/resolve\/([^/]+)\/(.+)$/);
-        const [modelId, revision, file] = match ? match.slice(1) : [null, null, request.url];
-        const key = `${modelId}@${revision}`;
-        if (!groups.has(key)) {
-          groups.set(key, { model_id: modelId, revision, model_type: null, task: null, files: [], file_sizes: {}, size: 0 });
-        }
-        const group = groups.get(key);
-        group.files.push(file);
-        const response = await cache.match(request);
-        const length = response?.headers.get("content-length");
-        group.file_sizes[file] = length == null ? null : Number(length);
-        group.size = group.size === null || length == null ? null : group.size + Number(length);
-        if (modelId && file === "config.json") {
-          group.model_type = (await response.json().catch(() => null))?.model_type ?? null;
-        }
-      }
-    }
-    await Promise.all([...groups.values()].filter((g) => g.model_id).map(async (group) => {
-      group.task = await getModelTask(group.model_id);
-    }));
-    return [...groups.values()];
-  }
-  async function clearModelCacheEntries(modelName) {
-    const modelId = resolveModelId(modelName.split("@")[0]);
-    const prefix = `/${modelId}/resolve/`;
-    const deletedFiles = [];
-    for (const cacheName of await modelCacheNames()) {
-      const cache = await caches.open(cacheName);
-      for (const request of await cache.keys()) {
-        if (new URL(request.url).pathname.startsWith(prefix) && await cache.delete(request)) {
-          deletedFiles.push(request.url);
-        }
-      }
-    }
-    return { model_id: modelId, deleted_files: deletedFiles };
-  }
-  async function clearModelCache(modelName = null) {
-    if (modelName) {
-      return clearModelCacheEntries(modelName);
-    }
-    const deletedCaches = [];
-    const deletedDatabases = [];
-    const knownDatabaseNames = ["transformers-cache", "transformers_cache", "huggingface-assets", "transformers.js"];
-    for (const cacheName of await modelCacheNames()) {
-      if (await caches.delete(cacheName)) {
-        deletedCaches.push(cacheName);
-      }
-    }
-    const candidateDatabaseNames = new Set(knownDatabaseNames);
-    if (typeof indexedDB.databases === "function") {
-      const runtimeDatabases = await indexedDB.databases();
-      for (const db of runtimeDatabases) {
-        if (db?.name) {
-          candidateDatabaseNames.add(db.name);
-        }
-      }
-    }
-    for (const dbName of candidateDatabaseNames) {
-      const lowerName = dbName.toLowerCase();
-      if (lowerName.includes("transformers") || lowerName.includes("huggingface") || lowerName.includes("onnx")) {
-        await new Promise((resolve) => {
-          const request = indexedDB.deleteDatabase(dbName);
-          request.onsuccess = () => resolve();
-          request.onerror = () => resolve();
-          request.onblocked = () => resolve();
-        });
-        deletedDatabases.push(dbName);
-      }
-    }
-    return {
-      deleted_caches: deletedCaches,
-      deleted_databases: deletedDatabases
-    };
-  }
-  async function getModelInfo(modelName, task = null, backend = "wasm", dtype = null) {
-    const [modelId, revision = "main"] = resolveModelId(modelName).split("@", 2);
-    const info = {
-      model_id: modelId,
-      revision,
-      task: task ?? null,
-      backend,
-      dtype: dtype ?? null,
-      cache_status: "unknown",
-      download_bytes: null,
-      files: [],
-      error: null
-    };
-    try {
-      const { ModelRegistry, env } = await loadTransformers();
-      env.useBrowserCache = true;
-      if (!info.task) {
-        info.task = await getModelTask(modelId);
-        if (!info.task) {
-          throw new Error(`No task found on the Hub for ${modelId}; pass task explicitly`);
-        }
-      }
-      if (!info.dtype && info.task !== "feature-extraction") {
-        const available = await ModelRegistry.get_available_dtypes(modelId, { revision });
-        const order = NON_TASK_PIPELINES.includes(info.task) ? DEFAULT_DTYPES : taskDtypes(backend);
-        info.dtype = order.find((d) => available.includes(d)) ?? null;
-        if (!info.dtype) {
-          throw new Error(`No ${order.join(", ")} ONNX weights found for ${modelId}`);
-        }
-      }
-      const options = { revision, device: backend, ...info.dtype ? { dtype: info.dtype } : {} };
-      const { files } = await ModelRegistry.is_pipeline_cached_files(info.task, modelId, options);
-      info.files = files.map(({ file, cached }) => ({ name: file, size: null, cached }));
-      if (typeof caches !== "undefined") {
-        const cachedCount = files.filter((f) => f.cached).length;
-        info.cache_status = cachedCount === files.length ? "cached" : cachedCount ? "partial" : "not_cached";
-      }
-      const sizes = await Promise.allSettled(
-        files.map(({ file }) => ModelRegistry.get_file_metadata(modelId, file, { revision }))
-      );
-      sizes.forEach((result, i) => {
-        info.files[i].size = result.value?.size ?? null;
-      });
-      if (info.files.every((f) => f.size !== null)) {
-        info.download_bytes = info.files.reduce((total, f) => total + f.size, 0);
-      }
-    } catch (error) {
-      info.error = String(error?.message ?? error);
-    }
-    return info;
-  }
-  async function fetchTokenizerFile(url, optional = false) {
-    const response = await fetch(url);
-    if (optional && response.status === 404) {
-      return {};
-    }
-    if (!response.ok) {
-      throw new Error(`${response.status} ${response.statusText} for ${url}`);
-    }
-    return response.json();
-  }
-  async function loadTokenizer(modelName = null, tokenizerJson = null, tokenizerConfig = null, hostedModelsUrl = null) {
-    try {
-      let jsonUrl, configUrl;
-      if (modelName) {
-        const [modelId, revision = "main"] = resolveModelId(modelName).split("@", 2);
-        const base = await getHostedModelBase(modelName, hostedModelsUrl);
-        const root = base ? new URL(`${modelId}/`, base).href : `https://huggingface.co/${modelId}/resolve/${revision}/`;
-        [jsonUrl, configUrl] = [`${root}tokenizer.json`, `${root}tokenizer_config.json`];
-      } else {
-        const resolve = (path) => {
-          const url = new URL(path, siteRoot() ?? globalThis.location?.href);
-          if (!["http:", "https:"].includes(url.protocol)) {
-            throw new Error(`tokenizer files must be HTTP(S) URLs, got ${url.href}`);
-          }
-          return url.href;
-        };
-        jsonUrl = resolve(tokenizerJson);
-        configUrl = tokenizerConfig ? resolve(tokenizerConfig) : null;
-      }
-      const [transformers, json, config] = await Promise.all([
-        loadTransformers(),
-        fetchTokenizerFile(jsonUrl),
-        // A model without tokenizer_config.json still tokenizes from tokenizer.json alone.
-        configUrl ? fetchTokenizerFile(configUrl, Boolean(modelName)) : {}
-      ]);
-      const { PreTrainedTokenizer } = transformers;
-      const name = config.tokenizer_class?.replace(/Fast$/, "");
-      const named = name ? transformers[name] : null;
-      const Tokenizer = named?.prototype instanceof PreTrainedTokenizer ? named : PreTrainedTokenizer;
-      const tokenizer = new Tokenizer(json, config);
-      return {
-        vocab_size: tokenizer.get_vocab().size,
-        // JSON keeps ids plain Python ints across both kernel bridges.
-        encode: (text, addSpecialTokens = false) => JSON.stringify(tokenizer.encode(text, { add_special_tokens: addSpecialTokens })),
-        decode: (ids) => tokenizer.decode(JSON.parse(ids))
-      };
-    } catch (error) {
-      throw new Error(
-        `Failed to load tokenizer from '${modelName ?? tokenizerJson}': ${String(error?.message ?? error)}`,
-        { cause: error }
-      );
-    }
-  }
   function createRuntime(config) {
     return new BrowserRuntime(config);
-  }
-  async function fetchHubModel(modelId, timeoutMs = null) {
-    try {
-      const url = `https://huggingface.co/api/models/${modelId}`;
-      const response = await fetch(url, timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : void 0);
-      if (!response.ok) {
-        console.warn(`Failed to fetch model info: ${response.status} ${response.statusText}`);
-        return null;
-      }
-      return await response.json();
-    } catch (error) {
-      console.warn(`Error fetching model info for ${modelId}:`, error);
-      return null;
-    }
-  }
-  async function getModelLatestRevision(modelId) {
-    return (await fetchHubModel(modelId))?.sha || null;
-  }
-  async function getModelTask(modelName) {
-    return (await fetchHubModel(resolveModelId(modelName).split("@")[0], 5e3))?.pipeline_tag ?? null;
   }
   globalThis.lmLite = {
     BrowserRuntime,
