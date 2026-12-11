@@ -71,7 +71,8 @@ trees = await OnnxModel.load("trees.onnx", backend="wasm", licence="Apache-2.0")
 out = await trees.run({"input_0": X.astype(np.float32)})   # a label vector, and probabilities with a generated name
 ```
 
-- **Checked** on a 200-tree, depth-6 binary classifier (XGBoost 3.4.1, Hummingbird 0.4.12) in Pyodide on WASM: 214 KB, 200 rows in about 6 ms, and the probabilities differ from XGBoost's by at most 1.2e-3 (mean 1.2e-4); the cause is not known. Not tried: WebGPU, multi-class, regression, a phone.
+- **Train with `base_score=0.5`.** Hummingbird ignores the model's `base_score` (XGBoost 3 estimates one from the data, 0.4885 here) and assumes 0.5, which shifts every margin by a constant 0.046. With `XGBClassifier(base_score=0.5)` the converted model matches XGBoost to 1.2e-7; without it the probabilities differ by up to 1.2e-3. Not checked for regression, where the shift would be in the prediction itself.
+- **Checked** on a 200-tree, depth-6 binary classifier (XGBoost 3.4.1, Hummingbird 0.4.12) in Pyodide on WASM: 214 KB, 200 rows in about 6 ms. Not tried: WebGPU, multi-class, regression, a phone, single-row calls (a router that scores one text at a time may do better with the NumPy evaluator below). The Hummingbird project has had no release since October 2024: treat it as a build-time tool.
 - **`perf_tree_trav`** and `tree_trav` work (590 KB for the second); `gemm` crashed at this size.
 - **Pins:** torch 2.15 rejects Hummingbird's export, so use torch 2.4. Run the XGBoost prediction and the conversion in separate processes (one process with both crashed here), with `OMP_NUM_THREADS=1`.
 - **No converter needed** if you already have the trees as JSON: evaluating them in NumPy takes about 40 lines and matched XGBoost to 1e-7 ([#200](https://github.com/decitre/lmlite/issues/200)). `xgboost` itself has a Pyodide package but not an xeus-python one.
