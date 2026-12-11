@@ -290,6 +290,14 @@ function vendorVersion(base) {
   return vendorVersions.get(base);
 }
 
+// A site whose build wrote version.txt meant to be self-contained: a vendored file that does not load then falls back to
+// jsDelivr silently, so say so. A site without version.txt never had the files, and the CDN is its normal path.
+function warnVendorMissing(version, file) {
+  if (version) {
+    console.warn(`lmLite: vendor/transformers/${file} did not load although the site has a build (version.txt): using jsDelivr instead, so the site is not self-contained.`);
+  }
+}
+
 // Transformers.js from the site's vendor/transformers/ when the build put it there, else from jsDelivr.
 function loadTransformers() {
   transformersModule ??= (async () => {
@@ -303,7 +311,7 @@ function loadTransformers() {
       try {
         transformers = await import(withQuery(`${base}transformers.min.js`, rev, fresh));
       } catch {
-        // Not self-hosted: fall back to the CDN below.
+        warnVendorMissing(version, 'transformers.min.js');  // else not self-hosted: the CDN below
       }
       if (transformers) {
         // Transformers.js points onnxruntime-web at jsDelivr, picking the file variant for the browser; keep the
@@ -1637,12 +1645,12 @@ function loadOrt() {
     const root = siteRoot();
     let ort = null;
     if (root) {
+      const base = `${root}vendor/transformers/`;
+      const version = await vendorVersion(base);
       try {
-        const base = `${root}vendor/transformers/`;
-        const version = await vendorVersion(base);
         ort = await import(withQuery(base + file, version && `rev=${version}`));
       } catch {
-        // Not self-hosted: fall back to the CDN below.
+        warnVendorMissing(version, file);  // else not self-hosted: the CDN below
       }
     }
     ort ??= await import(`https://cdn.jsdelivr.net/npm/onnxruntime-web@${onnx.versions.web}/dist/${file}`);
