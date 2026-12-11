@@ -1045,6 +1045,24 @@ describe('BrowserRuntime task pipelines', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ['says so when a site with a build cannot load its own Transformers.js', 'bad999\n', 1],
+    ['stays quiet on a site that never had the files (no version.txt)', '', 0],
+  ])('%s', async (_name, versionText, warnings) => {
+    vi.resetModules();
+    vi.stubGlobal('location', new URL('https://example.test/demo/lab/index.html'));
+    vi.stubGlobal('fetch', vi.fn(async () => (versionText ? new Response(versionText) : new Response('', { status: 404 }))));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await import('./lmlite.js');
+    // rev=bad999 has no vendored file, and without a version the plain URL of the first mock is not used here either
+    vi.doMock('https://example.test/demo/vendor/transformers/transformers.min.js?rev=bad999', () => { throw new Error('404'); });
+    await new globalThis.lmLite.BrowserRuntime({ task: 'translation', task_model: 'org/t', backend: 'wasm' }).init();
+
+    const vendorWarnings = warn.mock.calls.filter(([text]) => String(text).includes('vendor/transformers/transformers.min.js'));
+    expect(vendorWarnings).toHaveLength(warnings);
+    warn.mockRestore();
+  });
+
   describe('image_size', () => {
     const load = async (processor, config = {}) => {
       const { pipeline } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
