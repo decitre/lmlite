@@ -8,7 +8,7 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'json', 'html', 'lcov'],
       include: ['src/lmlite/js/**/*.js'],
-      exclude: ['src/lmlite/**/*.test.js', 'node_modules/']
+      exclude: ['src/lmlite/**/*.test.js', 'src/lmlite/js/test-support.js', 'node_modules/']
     }
   }
 });
