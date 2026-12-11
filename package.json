@@ -6,11 +6,14 @@
   "scripts": {
     "test:js": "vitest",
     "test:js:ui": "vitest --ui",
-    "test:js:coverage": "vitest --coverage"
+    "test:js:coverage": "vitest --coverage",
+    "build:js": "node scripts/build-js.mjs",
+    "check:js": "node scripts/build-js.mjs --check"
   },
   "devDependencies": {
     "vitest": "^1.0.0",
     "@vitest/ui": "^1.0.0",
-    "@vitest/coverage-v8": "^1.0.0"
+    "@vitest/coverage-v8": "^1.0.0",
+    "esbuild": "0.21.5"
   }
 }

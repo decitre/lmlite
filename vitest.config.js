@@ -7,7 +7,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html', 'lcov'],
-      include: ['src/lmlite/**/*.js'],
+      include: ['src/lmlite/js/**/*.js'],
       exclude: ['src/lmlite/**/*.test.js', 'node_modules/']
     }
   }
