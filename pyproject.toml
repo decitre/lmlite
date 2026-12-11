@@ -154,7 +154,7 @@ pillow = "*"  # the tests of the notebooks that decode and draw images
 pytest = "*"
 pytest-asyncio = "*"
 pytest-cov = "*"
-ruff = "*"
+ruff = ">=0.17,<0.18"  # a new minor can add lint rules and break CI: bump it on purpose
 twine = "*"
 nodejs = ">=22,<23"
 
