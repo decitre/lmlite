@@ -191,53 +191,8 @@
     return docVecs.map((doc) => cosineSimilarity(queryVec, doc));
   }
 
-  // src/lmlite/js/index.js
+  // src/lmlite/js/ids.js
   var DEFAULT_MODEL_NAMESPACE = "Xenova";
-  var TRANSFORMERS_VERSION = "4.3.2";
-  var TRANSFORMERS_URL = `https://cdn.jsdelivr.net/npm/@huggingface/transformers@${TRANSFORMERS_VERSION}`;
-  var MEMORY_ERROR = /out of memory|failed to allocate|bad_alloc/i;
-  var FETCH_ERROR = /load failed|failed to fetch|networkerror|fetch failed/i;
-  function loadFailure({ stage, what, model, backend, error, env }) {
-    const message = String(error?.message ?? error);
-    const dtypes = error?.dtypesTried?.length ? `, dtype ${error.dtypesTried.join(" then ")}` : "";
-    const onnxVersion = env?.backends?.onnx?.versions?.web;
-    const runtime = `Transformers.js ${TRANSFORMERS_VERSION}${onnxVersion ? `, onnxruntime-web ${onnxVersion}` : ""}`;
-    const advice = MEMORY_ERROR.test(message) ? "The runtime ran out of memory, which usually means the model is too large for this browser or device, not that it is unsupported. Try a smaller model or dtype (for example q4), close other tabs, or reload the page to free memory." : FETCH_ERROR.test(message) ? "A file could not be fetched: a network error, a blocked request or a download the browser dropped, which says nothing about whether the model is supported. Check the connection and try again; the browser's network tab shows which file failed." + (backend === "webgpu" ? " If it fails only with backend 'webgpu', try 'wasm'." : "") : stage === "warm up" ? "The model loaded but could not generate one token, so it may not be supported by this runtime or backend." : `This model may not be supported by the current Transformers.js browser runtime or backend '${backend}'. Check the WebGPU guide and model/dtype availability in the Transformers.js docs before picking a model.`;
-    return new Error(`Failed to ${stage} ${what} model '${model}': ${message}. ${advice} (backend '${backend}'${dtypes}; ${runtime})`);
-  }
-  var IMAGE_OUTPUT_TASKS = ["background-removal", "depth-estimation", "image-segmentation", "image-to-image"];
-  var IMAGE_TASKS = [
-    "image-classification",
-    "zero-shot-image-classification",
-    "image-feature-extraction",
-    "object-detection",
-    ...IMAGE_OUTPUT_TASKS
-  ];
-  var SPEECH_TASKS = ["text-to-speech", "text-to-audio"];
-  var AUDIO_INPUT_TASKS = ["automatic-speech-recognition", "audio-classification"];
-  var SUPPORTED_TASKS = ["zero-shot-classification", ...AUDIO_INPUT_TASKS, "translation", ...IMAGE_TASKS, ...SPEECH_TASKS];
-  function unsupportedTaskError(task) {
-    return new Error(
-      `Unsupported task '${task}'. Supported pipeline tasks are: ${SUPPORTED_TASKS.join(", ")}. Use generate()/chat(), embed() or classify() for text generation, embeddings and text classification.`
-    );
-  }
-  var DEFAULT_DTYPES = ["q8", "int8", "fp32"];
-  var TASK_WEBGPU_DTYPES = ["fp32", "q8", "int8"];
-  var NON_TASK_PIPELINES = ["text-generation", "text-classification", "feature-extraction"];
-  var taskDtypes = (device) => device === "webgpu" ? TASK_WEBGPU_DTYPES : DEFAULT_DTYPES;
-  var PACKING_OFF = { extra: { session: { disable_prepacking: "1" } } };
-  var heapLimited = null;
-  function limitedHeap() {
-    heapLimited ??= (() => {
-      try {
-        new WebAssembly.Memory({ initial: 1, maximum: 32768, shared: true });
-        return false;
-      } catch (error) {
-        return error instanceof RangeError;
-      }
-    })();
-    return heapLimited;
-  }
   function resolveModelId(modelName) {
     if (!modelName || typeof modelName !== "string") {
       return modelName;
@@ -255,69 +210,11 @@
     const marker = location.pathname.match(/\/(?:extensions|lab|retro|tree)\//);
     return marker ? `${location.origin}${location.pathname.slice(0, marker.index)}/` : null;
   }
+
+  // src/lmlite/js/vendor.js
+  var TRANSFORMERS_VERSION = "4.3.2";
+  var TRANSFORMERS_URL = `https://cdn.jsdelivr.net/npm/@huggingface/transformers@${TRANSFORMERS_VERSION}`;
   var transformersModule = null;
-  var hostedModelBases = /* @__PURE__ */ new Map();
-  function routeHostedModels(env) {
-    if (env.fetch.lmliteHosted) {
-      return;
-    }
-    const fetchFn = env.fetch;
-    const routed = (input, init) => {
-      const match = typeof input === "string" && input.match(/^https:\/\/huggingface\.co\/([^/]+\/[^/]+)\/resolve\/main\/(.+)$/);
-      const base = match && hostedModelBases.get(match[1]);
-      return fetchFn(base ? `${base}${match[1]}/${match[2]}` : input, init);
-    };
-    routed.lmliteHosted = true;
-    env.fetch = routed;
-  }
-  async function toRawImage(value) {
-    const { RawImage } = await loadTransformers();
-    if (typeof value === "string") {
-      return await RawImage.read(value);
-    }
-    if (Array.isArray(value) && value[0] === "raw") {
-      const [, pixels, width, height, channels] = value;
-      return new RawImage(new Uint8ClampedArray(pixels), width, height, channels);
-    }
-    try {
-      return await RawImage.fromBlob(new Blob([value]));
-    } catch (error) {
-      throw new Error(`The image could not be decoded: ${String(error?.message ?? error)}`, { cause: error });
-    }
-  }
-  function adoptImages(value, RawImage) {
-    if (Array.isArray(value)) {
-      return value.map((item) => adoptImages(item, RawImage));
-    }
-    const isImage = value && typeof value === "object" && value.width && value.height && value.channels && value.data;
-    return isImage && !(value instanceof RawImage) ? new RawImage(value.data, value.width, value.height, value.channels) : value;
-  }
-  async function packImages(value, raw) {
-    const buffers = [];
-    const isImage = (item) => item && typeof item === "object" && item.width && item.height && item.channels && item.data;
-    const isTensor = (item) => item && typeof item === "object" && item.dims && item.ort_tensor;
-    const walk = async (item) => {
-      if (isImage(item)) {
-        const bytes = raw ? new Uint8Array(item.data.buffer.slice(item.data.byteOffset, item.data.byteOffset + item.data.byteLength)) : new Uint8Array(await (await item.toBlob("image/png")).arrayBuffer());
-        buffers.push(bytes);
-        return { $buffer: buffers.length - 1, width: item.width, height: item.height, channels: item.channels };
-      }
-      if (isTensor(item)) {
-        const data = Float32Array.from(item.data);
-        buffers.push(new Uint8Array(data.buffer));
-        return { $buffer: buffers.length - 1, dtype: "float32", shape: [...item.dims] };
-      }
-      if (Array.isArray(item)) {
-        return await Promise.all(item.map(walk));
-      }
-      if (item && typeof item === "object") {
-        return Object.fromEntries(await Promise.all(Object.entries(item).map(async ([key, entry]) => [key, await walk(entry)])));
-      }
-      return item;
-    };
-    const structure = await walk(value);
-    return [JSON.stringify(structure), ...buffers];
-  }
   var transformersGeneration = 0;
   var withQuery = (url, ...params) => {
     const query = params.filter(Boolean).join("&");
@@ -373,14 +270,91 @@
     });
     return transformersModule;
   }
-  function setImageSize(taskPipeline, edge, task) {
-    const processor = taskPipeline.processor?.image_processor ?? taskPipeline.processor;
-    const size = processor?.size;
-    if (!size || size.shortest_edge === void 0) {
-      throw new Error(`image_size is not supported for ${task}: its image processor does not resize by the shorter side`);
+  function refreshTransformers() {
+    transformersModule = null;
+    transformersGeneration += 1;
+  }
+
+  // src/lmlite/js/errors.js
+  var MEMORY_ERROR = /out of memory|failed to allocate|bad_alloc/i;
+  var FETCH_ERROR = /load failed|failed to fetch|networkerror|fetch failed/i;
+  function loadFailure({ stage, what, model, backend, error, env }) {
+    const message = String(error?.message ?? error);
+    const dtypes = error?.dtypesTried?.length ? `, dtype ${error.dtypesTried.join(" then ")}` : "";
+    const onnxVersion = env?.backends?.onnx?.versions?.web;
+    const runtime = `Transformers.js ${TRANSFORMERS_VERSION}${onnxVersion ? `, onnxruntime-web ${onnxVersion}` : ""}`;
+    const advice = MEMORY_ERROR.test(message) ? "The runtime ran out of memory, which usually means the model is too large for this browser or device, not that it is unsupported. Try a smaller model or dtype (for example q4), close other tabs, or reload the page to free memory." : FETCH_ERROR.test(message) ? "A file could not be fetched: a network error, a blocked request or a download the browser dropped, which says nothing about whether the model is supported. Check the connection and try again; the browser's network tab shows which file failed." + (backend === "webgpu" ? " If it fails only with backend 'webgpu', try 'wasm'." : "") : stage === "warm up" ? "The model loaded but could not generate one token, so it may not be supported by this runtime or backend." : `This model may not be supported by the current Transformers.js browser runtime or backend '${backend}'. Check the WebGPU guide and model/dtype availability in the Transformers.js docs before picking a model.`;
+    return new Error(`Failed to ${stage} ${what} model '${model}': ${message}. ${advice} (backend '${backend}'${dtypes}; ${runtime})`);
+  }
+
+  // src/lmlite/js/backend.js
+  var PACKING_OFF = { extra: { session: { disable_prepacking: "1" } } };
+  var heapLimited = null;
+  function limitedHeap() {
+    heapLimited ??= (() => {
+      try {
+        new WebAssembly.Memory({ initial: 1, maximum: 32768, shared: true });
+        return false;
+      } catch (error) {
+        return error instanceof RangeError;
+      }
+    })();
+    return heapLimited;
+  }
+  async function hasWebGPU() {
+    try {
+      return Boolean(await globalThis.navigator?.gpu?.requestAdapter());
+    } catch {
+      return false;
     }
-    const longest = size.longest_edge === void 0 ? {} : { longest_edge: Math.round(size.longest_edge * edge / size.shortest_edge) };
-    processor.size = { ...size, shortest_edge: edge, ...longest };
+  }
+  var WEBGPU_ERROR = /webgpu|gpu adapter|device (was )?lost|storage buffers?|shader|maxbuffersize|maxstoragebufferbindingsize/i;
+  function isWebGPUFailure(error) {
+    const message = String(error?.message ?? error);
+    return !MEMORY_ERROR.test(message) && !FETCH_ERROR.test(message) && WEBGPU_ERROR.test(message);
+  }
+  async function loadWithBackendFallback({ device, enabled, what, load, cleanup = async () => {
+  } }) {
+    if (device === "webgpu" && enabled && !await hasWebGPU()) {
+      const reason = "no WebGPU adapter in this browser";
+      console.warn(`WebGPU is not available for ${what}, using WASM: ${reason}`);
+      return { value: await load("wasm"), backend: "wasm", reason };
+    }
+    try {
+      return { value: await load(device), backend: device, reason: null };
+    } catch (error) {
+      if (device !== "webgpu" || !enabled || !isWebGPUFailure(error)) {
+        throw error;
+      }
+      const reason = String(error?.message ?? error);
+      console.warn(`WebGPU failed for ${what}, using WASM: ${reason}`);
+      try {
+        await cleanup();
+      } catch {
+      }
+      try {
+        return { value: await load("wasm"), backend: "wasm", reason };
+      } catch (retryError) {
+        retryError.message = `${retryError.message} (WebGPU had failed first: ${reason})`;
+        throw retryError;
+      }
+    }
+  }
+
+  // src/lmlite/js/hosted.js
+  var hostedModelBases = /* @__PURE__ */ new Map();
+  function routeHostedModels(env) {
+    if (env.fetch.lmliteHosted) {
+      return;
+    }
+    const fetchFn = env.fetch;
+    const routed = (input, init) => {
+      const match = typeof input === "string" && input.match(/^https:\/\/huggingface\.co\/([^/]+\/[^/]+)\/resolve\/main\/(.+)$/);
+      const base = match && hostedModelBases.get(match[1]);
+      return fetchFn(base ? `${base}${match[1]}/${match[2]}` : input, init);
+    };
+    routed.lmliteHosted = true;
+    env.fetch = routed;
   }
   var MANIFEST_ATTEMPTS = 3;
   var MANIFEST_RETRY_MS = 250;
@@ -460,6 +434,89 @@
     }
     return pathname.split("/").pop();
   }
+
+  // src/lmlite/js/images.js
+  async function toRawImage(value) {
+    const { RawImage } = await loadTransformers();
+    if (typeof value === "string") {
+      return await RawImage.read(value);
+    }
+    if (Array.isArray(value) && value[0] === "raw") {
+      const [, pixels, width, height, channels] = value;
+      return new RawImage(new Uint8ClampedArray(pixels), width, height, channels);
+    }
+    try {
+      return await RawImage.fromBlob(new Blob([value]));
+    } catch (error) {
+      throw new Error(`The image could not be decoded: ${String(error?.message ?? error)}`, { cause: error });
+    }
+  }
+  function adoptImages(value, RawImage) {
+    if (Array.isArray(value)) {
+      return value.map((item) => adoptImages(item, RawImage));
+    }
+    const isImage = value && typeof value === "object" && value.width && value.height && value.channels && value.data;
+    return isImage && !(value instanceof RawImage) ? new RawImage(value.data, value.width, value.height, value.channels) : value;
+  }
+  async function packImages(value, raw) {
+    const buffers = [];
+    const isImage = (item) => item && typeof item === "object" && item.width && item.height && item.channels && item.data;
+    const isTensor = (item) => item && typeof item === "object" && item.dims && item.ort_tensor;
+    const walk = async (item) => {
+      if (isImage(item)) {
+        const bytes = raw ? new Uint8Array(item.data.buffer.slice(item.data.byteOffset, item.data.byteOffset + item.data.byteLength)) : new Uint8Array(await (await item.toBlob("image/png")).arrayBuffer());
+        buffers.push(bytes);
+        return { $buffer: buffers.length - 1, width: item.width, height: item.height, channels: item.channels };
+      }
+      if (isTensor(item)) {
+        const data = Float32Array.from(item.data);
+        buffers.push(new Uint8Array(data.buffer));
+        return { $buffer: buffers.length - 1, dtype: "float32", shape: [...item.dims] };
+      }
+      if (Array.isArray(item)) {
+        return await Promise.all(item.map(walk));
+      }
+      if (item && typeof item === "object") {
+        return Object.fromEntries(await Promise.all(Object.entries(item).map(async ([key, entry]) => [key, await walk(entry)])));
+      }
+      return item;
+    };
+    const structure = await walk(value);
+    return [JSON.stringify(structure), ...buffers];
+  }
+  function setImageSize(taskPipeline, edge, task) {
+    const processor = taskPipeline.processor?.image_processor ?? taskPipeline.processor;
+    const size = processor?.size;
+    if (!size || size.shortest_edge === void 0) {
+      throw new Error(`image_size is not supported for ${task}: its image processor does not resize by the shorter side`);
+    }
+    const longest = size.longest_edge === void 0 ? {} : { longest_edge: Math.round(size.longest_edge * edge / size.shortest_edge) };
+    processor.size = { ...size, shortest_edge: edge, ...longest };
+  }
+
+  // src/lmlite/js/tasks.js
+  var IMAGE_OUTPUT_TASKS = ["background-removal", "depth-estimation", "image-segmentation", "image-to-image"];
+  var IMAGE_TASKS = [
+    "image-classification",
+    "zero-shot-image-classification",
+    "image-feature-extraction",
+    "object-detection",
+    ...IMAGE_OUTPUT_TASKS
+  ];
+  var SPEECH_TASKS = ["text-to-speech", "text-to-audio"];
+  var AUDIO_INPUT_TASKS = ["automatic-speech-recognition", "audio-classification"];
+  var SUPPORTED_TASKS = ["zero-shot-classification", ...AUDIO_INPUT_TASKS, "translation", ...IMAGE_TASKS, ...SPEECH_TASKS];
+  function unsupportedTaskError(task) {
+    return new Error(
+      `Unsupported task '${task}'. Supported pipeline tasks are: ${SUPPORTED_TASKS.join(", ")}. Use generate()/chat(), embed() or classify() for text generation, embeddings and text classification.`
+    );
+  }
+  var DEFAULT_DTYPES = ["q8", "int8", "fp32"];
+  var TASK_WEBGPU_DTYPES = ["fp32", "q8", "int8"];
+  var NON_TASK_PIPELINES = ["text-generation", "text-classification", "feature-extraction"];
+  var taskDtypes = (device) => device === "webgpu" ? TASK_WEBGPU_DTYPES : DEFAULT_DTYPES;
+
+  // src/lmlite/js/tokens.js
   function tokenDistribution(logits, n) {
     let max = -Infinity;
     for (const x of logits) {
@@ -534,45 +591,8 @@
       return forward(...args);
     };
   }
-  async function hasWebGPU() {
-    try {
-      return Boolean(await globalThis.navigator?.gpu?.requestAdapter());
-    } catch {
-      return false;
-    }
-  }
-  var WEBGPU_ERROR = /webgpu|gpu adapter|device (was )?lost|storage buffers?|shader|maxbuffersize|maxstoragebufferbindingsize/i;
-  function isWebGPUFailure(error) {
-    const message = String(error?.message ?? error);
-    return !MEMORY_ERROR.test(message) && !FETCH_ERROR.test(message) && WEBGPU_ERROR.test(message);
-  }
-  async function loadWithBackendFallback({ device, enabled, what, load, cleanup = async () => {
-  } }) {
-    if (device === "webgpu" && enabled && !await hasWebGPU()) {
-      const reason = "no WebGPU adapter in this browser";
-      console.warn(`WebGPU is not available for ${what}, using WASM: ${reason}`);
-      return { value: await load("wasm"), backend: "wasm", reason };
-    }
-    try {
-      return { value: await load(device), backend: device, reason: null };
-    } catch (error) {
-      if (device !== "webgpu" || !enabled || !isWebGPUFailure(error)) {
-        throw error;
-      }
-      const reason = String(error?.message ?? error);
-      console.warn(`WebGPU failed for ${what}, using WASM: ${reason}`);
-      try {
-        await cleanup();
-      } catch {
-      }
-      try {
-        return { value: await load("wasm"), backend: "wasm", reason };
-      } catch (retryError) {
-        retryError.message = `${retryError.message} (WebGPU had failed first: ${reason})`;
-        throw retryError;
-      }
-    }
-  }
+
+  // src/lmlite/js/index.js
   var BrowserRuntime = class {
     constructor(config) {
       this.generatorModel = config.generator_model;
@@ -1070,8 +1090,7 @@
             if (this.backend !== "webgpu" || !isWebGPUFailure(error)) {
               throw error;
             }
-            transformersModule = null;
-            transformersGeneration += 1;
+            refreshTransformers();
             if (!this.backendFallback || streamed) {
               throw error;
             }
@@ -1284,8 +1303,7 @@
         if (this.embeddingBackend !== "webgpu" || !isWebGPUFailure(error)) {
           throw error;
         }
-        transformersModule = null;
-        transformersGeneration += 1;
+        refreshTransformers();
         if (!this.backendFallback) {
           throw error;
         }
@@ -1308,8 +1326,7 @@
         if (this.backend !== "webgpu" || !isWebGPUFailure(error)) {
           throw error;
         }
-        transformersModule = null;
-        transformersGeneration += 1;
+        refreshTransformers();
         if (!this.backendFallback) {
           throw error;
         }
@@ -1428,8 +1445,7 @@
         output = await this.taskPipeline(...args);
       } catch (error) {
         if (this.backend === "webgpu" && isWebGPUFailure(error)) {
-          transformersModule = null;
-          transformersGeneration += 1;
+          refreshTransformers();
           if (this.backendFallback) {
             return await this._retryTaskOnWasm(String(error?.message ?? error), args);
           }
