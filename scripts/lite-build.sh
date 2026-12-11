@@ -98,7 +98,7 @@ JL_FORGE_VERSION="~=0.8.0"
 JL_FORGE_CACHE="${JL_FORGE_CACHE:-$HOME/.cache/jl-forge}"
 
 # Download the Transformers.js version lmlite.js pins, and the onnxruntime-web files it loads, for self-hosting.
-TRANSFORMERS_VERSION=$(sed -n "s/^const TRANSFORMERS_VERSION = '\(.*\)';$/\1/p" "$ROOT_DIR/src/lmlite/lmlite.js")
+TRANSFORMERS_VERSION=$(sed -n "s/^const TRANSFORMERS_VERSION = '\(.*\)';$/\1/p" "$ROOT_DIR/src/lmlite/js/index.js")
 TRANSFORMERS_DIR="$JL_FORGE_CACHE/lmlite-transformers/$TRANSFORMERS_VERSION"
 # .complete-3: caches from before the memory patch below are downloaded again (.complete-2: before ort.webgpu.min.mjs).
 if [ ! -f "$TRANSFORMERS_DIR/.complete-3" ]; then

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import './lmlite.js';
+import './js/index.js';
 
 // A browser with WebGPU, unless a test says otherwise.
 beforeEach(() => { vi.stubGlobal('navigator', { gpu: { requestAdapter: async () => ({}) } }); });
@@ -987,7 +987,7 @@ describe('BrowserRuntime task pipelines', () => {
 
   it('imports a fresh Transformers.js after a WebGPU run fails, and only then, so a WASM load starts clean', async () => {
     vi.resetModules();  // the count of failures lives in the module: start this test from zero
-    await import('./lmlite.js');
+    await import('./js/index.js');
     const Runtime = globalThis.lmLite.BrowserRuntime;
     const { pipeline } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
     pipeline.mockReset();
@@ -1011,7 +1011,7 @@ describe('BrowserRuntime task pipelines', () => {
     vi.resetModules();
     vi.stubGlobal('location', new URL('https://example.test/demo/lab/index.html'));
     vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 404 })));  // an older site: no version.txt
-    await import('./lmlite.js');
+    await import('./js/index.js');
     const Runtime = globalThis.lmLite.BrowserRuntime;
     vendored.loads.length = 0;
     const gpu = new Runtime({ task: 'translation', task_model: 'org/t', backend: 'webgpu', backend_fallback: false });
@@ -1028,7 +1028,7 @@ describe('BrowserRuntime task pipelines', () => {
     vi.stubGlobal('location', new URL('https://example.test/demo/lab/index.html'));
     const fetch = vi.fn(async () => new Response('abc123\n'));
     vi.stubGlobal('fetch', fetch);
-    await import('./lmlite.js');
+    await import('./js/index.js');
     const { BrowserRuntime: Runtime, loadOnnxModel: loadModel } = globalThis.lmLite;
     vendored.loads.length = 0;
     const gpu = new Runtime({ task: 'translation', task_model: 'org/t', backend: 'webgpu', backend_fallback: false });
@@ -1053,7 +1053,7 @@ describe('BrowserRuntime task pipelines', () => {
     vi.stubGlobal('location', new URL('https://example.test/demo/lab/index.html'));
     vi.stubGlobal('fetch', vi.fn(async () => (versionText ? new Response(versionText) : new Response('', { status: 404 }))));
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    await import('./lmlite.js');
+    await import('./js/index.js');
     // rev=bad999 has no vendored file, and without a version the plain URL of the first mock is not used here either
     vi.doMock('https://example.test/demo/vendor/transformers/transformers.min.js?rev=bad999', () => { throw new Error('404'); });
     await new globalThis.lmLite.BrowserRuntime({ task: 'translation', task_model: 'org/t', backend: 'wasm' }).init();
@@ -1098,7 +1098,7 @@ describe('BrowserRuntime task pipelines', () => {
 
   it('retries a task on WASM when its WebGPU run raises, once, and reports it', async () => {
     vi.resetModules();  // the failure count lives in the module: start from zero, so the fresh copy is the mocked one
-    await import('./lmlite.js');
+    await import('./js/index.js');
     const { pipeline } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
     const wasm = vi.fn(async () => ['bonjour']);
     pipeline.mockReset();
@@ -1125,7 +1125,7 @@ describe('BrowserRuntime task pipelines', () => {
     ['a translation with no text', [{ translation_text: '' }]],
   ])('retries a task on WASM when its WebGPU run returns %s, and returns what WASM gives', async (_, empty) => {
     vi.resetModules();
-    await import('./lmlite.js');
+    await import('./js/index.js');
     const { pipeline } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
     pipeline.mockReset();
     pipeline.mockResolvedValueOnce(vi.fn()).mockResolvedValueOnce(vi.fn(async () => empty));  // WASM is empty too
@@ -1142,7 +1142,7 @@ describe('BrowserRuntime task pipelines', () => {
   describe('generation on WebGPU', () => {
     const start = async (config = {}) => {
       vi.resetModules();
-      await import('./lmlite.js');
+      await import('./js/index.js');
       const { pipeline } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
       pipeline.mockReset();
       const wasm = vi.fn(async () => [{ generated_text: 'world' }]);
@@ -1183,7 +1183,7 @@ describe('BrowserRuntime task pipelines', () => {
   describe('embedding and classification on WebGPU', () => {
     const start = async (config) => {
       vi.resetModules();
-      await import('./lmlite.js');
+      await import('./js/index.js');
       const { pipeline } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
       pipeline.mockReset();
       pipeline.mockResolvedValueOnce(vi.fn()).mockResolvedValueOnce(vi.fn());
@@ -1238,7 +1238,7 @@ describe('BrowserRuntime task pipelines', () => {
 
   it('rebuilds an image of another copy of Transformers.js before the retry runs it', async () => {
     vi.resetModules();
-    await import('./lmlite.js');
+    await import('./js/index.js');
     const { pipeline, RawImage } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
     const wasm = vi.fn(async () => [{ label: 'cat' }]);
     pipeline.mockReset();
@@ -1258,7 +1258,7 @@ describe('BrowserRuntime task pipelines', () => {
 
   it('does not retry a result that has content, or with backend_fallback false', async () => {
     vi.resetModules();
-    await import('./lmlite.js');
+    await import('./js/index.js');
     const { pipeline } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
     pipeline.mockReset();
     pipeline.mockResolvedValue(vi.fn());
@@ -1303,7 +1303,7 @@ describe('BrowserRuntime task pipelines', () => {
         Memory: { value: function (descriptor) { if (refuse && descriptor.maximum > 16384) throw new RangeError('Out of memory'); } },
       }));
       vi.resetModules();
-      await import('./lmlite.js');
+      await import('./js/index.js');
       return globalThis.lmLite;
     };
 

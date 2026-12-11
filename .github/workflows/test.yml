@@ -62,6 +62,7 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: |
           npm install
+          npm run check:js
           CI=1 npm run test:js:coverage
 
       - name: Upload Python Coverage to Codecov
