@@ -49,3 +49,29 @@ vectors = await embed(["Is there music playing?", "Will it rain in Vienna tonigh
 - **Size:** `potion-base-8M` is one 30 MB file, English only. `potion-multilingual-128M` (about 500,000 tokens) is too big as it is: cut its table to the tokens you need.
 - **Empty text** has no vector to average: do not pass one.
 - **Against `all-MiniLM-L6-v2`** on 12 tool-routing questions it was close and about 40 times faster per text, with no gain in size ([router tests](https://github.com/decitre/lmlite/issues/89)). Use `Embedder` when you need the better model and can afford about 7 ms a text.
+
+
+## Boosted trees (XGBoost)
+
+`OnnxModel` runs a boosted-tree model if it is converted to plain ONNX operators. The usual converter (`onnxmltools`) writes `TreeEnsemble` operators from the `ai.onnx.ml` domain, which onnxruntime-web does not have: the session fails with `No Op registered for TreeEnsembleClassifier`. [Hummingbird](https://github.com/microsoft/hummingbird) rewrites the trees as tensor operators instead. Convert once on your machine; the browser needs only the `.onnx` file.
+
+```python
+# on your machine: pip install hummingbird-ml xgboost onnx onnxscript "torch==2.4.1"
+import onnx
+from hummingbird.ml import convert
+
+onnx.save(convert(model, "onnx", X[:5], extra_config={"tree_implementation": "perf_tree_trav"}).model, "trees.onnx")
+```
+
+```python
+import numpy as np
+from lmlite import OnnxModel
+
+trees = await OnnxModel.load("trees.onnx", backend="wasm", licence="Apache-2.0")
+out = await trees.run({"input_0": X.astype(np.float32)})   # a label vector, and probabilities with a generated name
+```
+
+- **Checked** on a 200-tree, depth-6 binary classifier (XGBoost 3.4.1, Hummingbird 0.4.12) in Pyodide on WASM: 214 KB, 200 rows in about 6 ms, and the probabilities differ from XGBoost's by at most 1.2e-3 (mean 1.2e-4); the cause is not known. Not tried: WebGPU, multi-class, regression, a phone.
+- **`perf_tree_trav`** and `tree_trav` work (590 KB for the second); `gemm` crashed at this size.
+- **Pins:** torch 2.15 rejects Hummingbird's export, so use torch 2.4. Run the XGBoost prediction and the conversion in separate processes (one process with both crashed here), with `OMP_NUM_THREADS=1`.
+- **No converter needed** if you already have the trees as JSON: evaluating them in NumPy takes about 40 lines and matched XGBoost to 1e-7 ([#200](https://github.com/decitre/lmlite/issues/200)). `xgboost` itself has a Pyodide package but not an xeus-python one.
