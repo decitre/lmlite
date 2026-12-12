@@ -897,6 +897,241 @@
     return docVecs.map((doc) => cosineSimilarity(queryVec, doc));
   }
 
+  // src/lmlite/js/dtypes.js
+  function resolveDtypes({ dtype, dtypeFallbacks }, defaultDtypes) {
+    if (dtypeFallbacks && dtypeFallbacks.length > 0) {
+      return dtypeFallbacks;
+    }
+    if (dtype) {
+      return [dtype];
+    }
+    return defaultDtypes;
+  }
+  function isRecoverableDtypeError(message) {
+    return message.includes("Could not locate file") || message.includes("404") || message.includes("not found") || message.includes("Can't create a session") || message.includes("ERROR_CODE");
+  }
+  async function loadPipelineWithDtypeFallback(config, pipelineFn, task, modelId, extraOptions, dtypes = DEFAULT_DTYPES) {
+    let lastError;
+    const tried = [];
+    for (const dtype of resolveDtypes(config, dtypes)) {
+      tried.push(dtype);
+      try {
+        return await pipelineFn(task, modelId, { ...extraOptions, dtype, ...limitedHeap() ? { session_options: PACKING_OFF } : {} });
+      } catch (error) {
+        const msg = String(error?.message ?? error);
+        if (!MEMORY_ERROR.test(msg) && isRecoverableDtypeError(msg)) {
+          console.warn(`dtype '${dtype}' not available for ${modelId}, trying next\u2026`);
+          lastError = error;
+        } else {
+          throw Object.assign(error, { dtypesTried: tried });
+        }
+      }
+    }
+    throw Object.assign(lastError, { dtypesTried: tried });
+  }
+
+  // src/lmlite/js/export.js
+  async function exportModelFiles(modelName) {
+    try {
+      const modelId = resolveModelId(modelName);
+      const modelCandidates = modelIdCandidates(modelName);
+      console.log(`Starting export for model: ${modelId}`);
+      const cacheNames = await caches.keys();
+      console.log("Available Cache API caches:", cacheNames);
+      const databases = await indexedDB.databases();
+      console.log("Available IndexedDB databases:", databases.map((db2) => db2.name));
+      const modelCacheName = cacheNames.find(
+        (name) => name.includes("transformers") || name.includes("huggingface") || name.includes("onnx")
+      );
+      if (modelCacheName) {
+        console.log(`Found model cache: ${modelCacheName}`);
+        return await exportFromCacheAPI(modelName, modelId, modelCacheName);
+      }
+      const possibleDbNames = [
+        "transformers-cache",
+        "transformers_cache",
+        "huggingface-assets",
+        "transformers.js",
+        ...databases.map((db2) => db2.name)
+      ];
+      let db = null;
+      let dbName = null;
+      for (const name of possibleDbNames) {
+        try {
+          db = await new Promise((resolve, reject) => {
+            const request = indexedDB.open(name);
+            request.onsuccess = () => {
+              if (request.result.objectStoreNames.length > 0) {
+                resolve(request.result);
+              } else {
+                request.result.close();
+                resolve(null);
+              }
+            };
+            request.onerror = () => resolve(null);
+          });
+          if (db) {
+            dbName = name;
+            console.log(`Found database: ${dbName}`);
+            break;
+          }
+        } catch (e) {
+          console.log(`Database ${name} not found or empty`);
+        }
+      }
+      if (!db) {
+        console.error("No IndexedDB cache found. Available databases:", databases);
+        return `Error: No model cache database found. Models may still be downloading or using a different cache mechanism.`;
+      }
+      console.log(`Object stores in ${dbName}:`, Array.from(db.objectStoreNames));
+      const storeName = db.objectStoreNames[0];
+      const transaction = db.transaction([storeName], "readonly");
+      const store = transaction.objectStore(storeName);
+      const allKeys = await new Promise((resolve, reject) => {
+        const request = store.getAllKeys();
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      console.log(`Total cached entries: ${allKeys.length}`);
+      console.log(`Sample keys:`, allKeys.slice(0, 5));
+      const modelKeys = allKeys.filter(
+        (key) => modelCandidates.some((candidate) => String(key).includes(candidate))
+      );
+      console.log(`Found ${modelKeys.length} cached files for ${modelId}`);
+      if (modelKeys.length === 0) {
+        return `Error: No cached files found for model '${modelId}'. Model may not be cached yet.`;
+      }
+      const pyodide = globalThis.pyodide;
+      if (!pyodide) {
+        return "Error: Pyodide not available, cannot export to filesystem";
+      }
+      const modelDir = `/drive/models/${modelId}`;
+      pyodide.FS.mkdirTree(modelDir);
+      console.log(`Created directory: ${modelDir}`);
+      let exportedCount = 0;
+      for (const key of modelKeys) {
+        const data = await new Promise((resolve, reject) => {
+          const request = store.get(key);
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+        console.log(`Processing key: ${key}, data type:`, typeof data, data);
+        if (data) {
+          let arrayBuffer;
+          if (data instanceof Blob) {
+            arrayBuffer = await data.arrayBuffer();
+          } else if (data.blob instanceof Blob) {
+            arrayBuffer = await data.blob.arrayBuffer();
+          } else if (data instanceof ArrayBuffer) {
+            arrayBuffer = data;
+          } else if (data.data instanceof ArrayBuffer) {
+            arrayBuffer = data.data;
+          } else {
+            console.warn(`Unknown data format for key ${key}:`, data);
+            continue;
+          }
+          const uint8Array = new Uint8Array(arrayBuffer);
+          const filename = modelFilePathFromUrl(String(key), modelId);
+          const filepath = `${modelDir}/${filename}`;
+          pyodide.FS.mkdirTree(filepath.slice(0, filepath.lastIndexOf("/")));
+          pyodide.FS.writeFile(filepath, uint8Array);
+          console.log(`Exported: ${filepath} (${uint8Array.length} bytes)`);
+          exportedCount++;
+        }
+      }
+      db.close();
+      const message = `Successfully exported ${exportedCount} files to ${modelDir}`;
+      console.log(message);
+      return message;
+    } catch (error) {
+      const errorMsg = `Export failed: ${error.message}`;
+      console.error(errorMsg, error);
+      return errorMsg;
+    }
+  }
+  async function exportFromCacheAPI(modelName, modelId, cacheName) {
+    try {
+      const cache = await caches.open(cacheName);
+      const requests = await cache.keys();
+      const modelCandidates = modelIdCandidates(modelName);
+      console.log(`Total cached requests: ${requests.length}`);
+      const modelRequests = requests.filter(
+        (req) => modelCandidates.some((candidate) => req.url.includes(candidate))
+      );
+      console.log(`Found ${modelRequests.length} cached files for ${modelId}`);
+      if (modelRequests.length === 0) {
+        return `Error: No cached files found for model '${modelId}' in Cache API.`;
+      }
+      let pyodide = null;
+      try {
+        pyodide = self.pyodide;
+      } catch (e) {
+      }
+      if (!pyodide) {
+        try {
+          pyodide = globalThis.pyodide;
+        } catch (e) {
+        }
+      }
+      if (!pyodide) {
+        console.error("Pyodide not found in self or globalThis");
+        return await exportViaPython(modelId, cacheName, modelRequests);
+      }
+      console.log("Pyodide found, exporting via FS:", pyodide);
+      const modelDir = `/drive/models/${modelId}`;
+      try {
+        pyodide.FS.mkdirTree(modelDir);
+        console.log(`Created directory: ${modelDir}`);
+      } catch (e) {
+        console.error("Failed to create directory:", e);
+        return `Error: Failed to create directory ${modelDir}: ${e.message}`;
+      }
+      let exportedCount = 0;
+      for (const request of modelRequests) {
+        const response = await cache.match(request);
+        if (response) {
+          const arrayBuffer = await response.arrayBuffer();
+          const uint8Array = new Uint8Array(arrayBuffer);
+          const filename = modelFilePathFromUrl(request.url, modelId);
+          const filepath = `${modelDir}/${filename}`;
+          pyodide.FS.mkdirTree(filepath.slice(0, filepath.lastIndexOf("/")));
+          pyodide.FS.writeFile(filepath, uint8Array);
+          console.log(`Exported: ${filepath} (${uint8Array.length} bytes)`);
+          exportedCount++;
+        }
+      }
+      const message = `Successfully exported ${exportedCount} files to ${modelDir}`;
+      console.log(message);
+      return message;
+    } catch (error) {
+      const errorMsg = `Cache API export failed: ${error.message}`;
+      console.error(errorMsg, error);
+      return errorMsg;
+    }
+  }
+  async function exportViaPython(modelId, cacheName, modelRequests) {
+    console.log("Exporting via Python side");
+    const cache = await caches.open(cacheName);
+    const files = [];
+    for (const request of modelRequests) {
+      const response = await cache.match(request);
+      if (response) {
+        const arrayBuffer = await response.arrayBuffer();
+        const uint8Array = new Uint8Array(arrayBuffer);
+        const filename = modelFilePathFromUrl(request.url, modelId);
+        files.push({
+          filename,
+          data: uint8Array
+        });
+      }
+    }
+    return {
+      success: true,
+      model: modelId,
+      files
+    };
+  }
+
   // src/lmlite/js/tokenizer.js
   async function fetchTokenizerFile(url, optional = false) {
     const response = await fetch(url);
@@ -1056,36 +1291,8 @@
       this.classifier = null;
       this.taskPipeline = null;
     }
-    _resolveDtypes(defaultDtypes) {
-      if (this.dtypeFallbacks && this.dtypeFallbacks.length > 0) {
-        return this.dtypeFallbacks;
-      }
-      if (this.dtype) {
-        return [this.dtype];
-      }
-      return defaultDtypes;
-    }
-    _isRecoverableDtypeError(message) {
-      return message.includes("Could not locate file") || message.includes("404") || message.includes("not found") || message.includes("Can't create a session") || message.includes("ERROR_CODE");
-    }
-    async _loadPipelineWithDtypeFallback(pipelineFn, task, modelId, extraOptions, dtypes = DEFAULT_DTYPES) {
-      let lastError;
-      const tried = [];
-      for (const dtype of this._resolveDtypes(dtypes)) {
-        tried.push(dtype);
-        try {
-          return await pipelineFn(task, modelId, { ...extraOptions, dtype, ...limitedHeap() ? { session_options: PACKING_OFF } : {} });
-        } catch (error) {
-          const msg = String(error?.message ?? error);
-          if (!MEMORY_ERROR.test(msg) && this._isRecoverableDtypeError(msg)) {
-            console.warn(`dtype '${dtype}' not available for ${modelId}, trying next\u2026`);
-            lastError = error;
-          } else {
-            throw Object.assign(error, { dtypesTried: tried });
-          }
-        }
-      }
-      throw Object.assign(lastError, { dtypesTried: tried });
+    _loadPipelineWithDtypeFallback(pipelineFn, task, modelId, extraOptions, dtypes) {
+      return loadPipelineWithDtypeFallback(this, pipelineFn, task, modelId, extraOptions, dtypes);
     }
     // Later models load on the backend an earlier one ended up on, and the reason is kept for the user.
     _useBackend(backend, reason) {
@@ -1273,205 +1480,11 @@
       }
       report("", "ready");
     }
-    async exportModelFiles(modelName) {
-      try {
-        const modelId = resolveModelId(modelName);
-        const modelCandidates = modelIdCandidates(modelName);
-        console.log(`Starting export for model: ${modelId}`);
-        const cacheNames = await caches.keys();
-        console.log("Available Cache API caches:", cacheNames);
-        const databases = await indexedDB.databases();
-        console.log("Available IndexedDB databases:", databases.map((db2) => db2.name));
-        const modelCacheName = cacheNames.find(
-          (name) => name.includes("transformers") || name.includes("huggingface") || name.includes("onnx")
-        );
-        if (modelCacheName) {
-          console.log(`Found model cache: ${modelCacheName}`);
-          return await this._exportFromCacheAPI(modelName, modelId, modelCacheName);
-        }
-        const possibleDbNames = [
-          "transformers-cache",
-          "transformers_cache",
-          "huggingface-assets",
-          "transformers.js",
-          ...databases.map((db2) => db2.name)
-        ];
-        let db = null;
-        let dbName = null;
-        for (const name of possibleDbNames) {
-          try {
-            db = await new Promise((resolve, reject) => {
-              const request = indexedDB.open(name);
-              request.onsuccess = () => {
-                if (request.result.objectStoreNames.length > 0) {
-                  resolve(request.result);
-                } else {
-                  request.result.close();
-                  resolve(null);
-                }
-              };
-              request.onerror = () => resolve(null);
-            });
-            if (db) {
-              dbName = name;
-              console.log(`Found database: ${dbName}`);
-              break;
-            }
-          } catch (e) {
-            console.log(`Database ${name} not found or empty`);
-          }
-        }
-        if (!db) {
-          console.error("No IndexedDB cache found. Available databases:", databases);
-          return `Error: No model cache database found. Models may still be downloading or using a different cache mechanism.`;
-        }
-        console.log(`Object stores in ${dbName}:`, Array.from(db.objectStoreNames));
-        const storeName = db.objectStoreNames[0];
-        const transaction = db.transaction([storeName], "readonly");
-        const store = transaction.objectStore(storeName);
-        const allKeys = await new Promise((resolve, reject) => {
-          const request = store.getAllKeys();
-          request.onsuccess = () => resolve(request.result);
-          request.onerror = () => reject(request.error);
-        });
-        console.log(`Total cached entries: ${allKeys.length}`);
-        console.log(`Sample keys:`, allKeys.slice(0, 5));
-        const modelKeys = allKeys.filter(
-          (key) => modelCandidates.some((candidate) => String(key).includes(candidate))
-        );
-        console.log(`Found ${modelKeys.length} cached files for ${modelId}`);
-        if (modelKeys.length === 0) {
-          return `Error: No cached files found for model '${modelId}'. Model may not be cached yet.`;
-        }
-        const pyodide = globalThis.pyodide;
-        if (!pyodide) {
-          return "Error: Pyodide not available, cannot export to filesystem";
-        }
-        const modelDir = `/drive/models/${modelId}`;
-        pyodide.FS.mkdirTree(modelDir);
-        console.log(`Created directory: ${modelDir}`);
-        let exportedCount = 0;
-        for (const key of modelKeys) {
-          const data = await new Promise((resolve, reject) => {
-            const request = store.get(key);
-            request.onsuccess = () => resolve(request.result);
-            request.onerror = () => reject(request.error);
-          });
-          console.log(`Processing key: ${key}, data type:`, typeof data, data);
-          if (data) {
-            let arrayBuffer;
-            if (data instanceof Blob) {
-              arrayBuffer = await data.arrayBuffer();
-            } else if (data.blob instanceof Blob) {
-              arrayBuffer = await data.blob.arrayBuffer();
-            } else if (data instanceof ArrayBuffer) {
-              arrayBuffer = data;
-            } else if (data.data instanceof ArrayBuffer) {
-              arrayBuffer = data.data;
-            } else {
-              console.warn(`Unknown data format for key ${key}:`, data);
-              continue;
-            }
-            const uint8Array = new Uint8Array(arrayBuffer);
-            const filename = modelFilePathFromUrl(String(key), modelId);
-            const filepath = `${modelDir}/${filename}`;
-            pyodide.FS.mkdirTree(filepath.slice(0, filepath.lastIndexOf("/")));
-            pyodide.FS.writeFile(filepath, uint8Array);
-            console.log(`Exported: ${filepath} (${uint8Array.length} bytes)`);
-            exportedCount++;
-          }
-        }
-        db.close();
-        const message = `Successfully exported ${exportedCount} files to ${modelDir}`;
-        console.log(message);
-        return message;
-      } catch (error) {
-        const errorMsg = `Export failed: ${error.message}`;
-        console.error(errorMsg, error);
-        return errorMsg;
-      }
+    exportModelFiles(modelName) {
+      return exportModelFiles(modelName);
     }
-    async _exportFromCacheAPI(modelName, modelId, cacheName) {
-      try {
-        const cache = await caches.open(cacheName);
-        const requests = await cache.keys();
-        const modelCandidates = modelIdCandidates(modelName);
-        console.log(`Total cached requests: ${requests.length}`);
-        const modelRequests = requests.filter(
-          (req) => modelCandidates.some((candidate) => req.url.includes(candidate))
-        );
-        console.log(`Found ${modelRequests.length} cached files for ${modelId}`);
-        if (modelRequests.length === 0) {
-          return `Error: No cached files found for model '${modelId}' in Cache API.`;
-        }
-        let pyodide = null;
-        try {
-          pyodide = self.pyodide;
-        } catch (e) {
-        }
-        if (!pyodide) {
-          try {
-            pyodide = globalThis.pyodide;
-          } catch (e) {
-          }
-        }
-        if (!pyodide) {
-          console.error("Pyodide not found in self or globalThis");
-          return await this._exportViaPython(modelId, cacheName, modelRequests);
-        }
-        console.log("Pyodide found, exporting via FS:", pyodide);
-        const modelDir = `/drive/models/${modelId}`;
-        try {
-          pyodide.FS.mkdirTree(modelDir);
-          console.log(`Created directory: ${modelDir}`);
-        } catch (e) {
-          console.error("Failed to create directory:", e);
-          return `Error: Failed to create directory ${modelDir}: ${e.message}`;
-        }
-        let exportedCount = 0;
-        for (const request of modelRequests) {
-          const response = await cache.match(request);
-          if (response) {
-            const arrayBuffer = await response.arrayBuffer();
-            const uint8Array = new Uint8Array(arrayBuffer);
-            const filename = modelFilePathFromUrl(request.url, modelId);
-            const filepath = `${modelDir}/${filename}`;
-            pyodide.FS.mkdirTree(filepath.slice(0, filepath.lastIndexOf("/")));
-            pyodide.FS.writeFile(filepath, uint8Array);
-            console.log(`Exported: ${filepath} (${uint8Array.length} bytes)`);
-            exportedCount++;
-          }
-        }
-        const message = `Successfully exported ${exportedCount} files to ${modelDir}`;
-        console.log(message);
-        return message;
-      } catch (error) {
-        const errorMsg = `Cache API export failed: ${error.message}`;
-        console.error(errorMsg, error);
-        return errorMsg;
-      }
-    }
-    async _exportViaPython(modelId, cacheName, modelRequests) {
-      console.log("Exporting via Python side");
-      const cache = await caches.open(cacheName);
-      const files = [];
-      for (const request of modelRequests) {
-        const response = await cache.match(request);
-        if (response) {
-          const arrayBuffer = await response.arrayBuffer();
-          const uint8Array = new Uint8Array(arrayBuffer);
-          const filename = modelFilePathFromUrl(request.url, modelId);
-          files.push({
-            filename,
-            data: uint8Array
-          });
-        }
-      }
-      return {
-        success: true,
-        model: modelId,
-        files
-      };
+    _exportViaPython(modelId, cacheName, modelRequests) {
+      return exportViaPython(modelId, cacheName, modelRequests);
     }
     async dispose() {
       const errors = [];
