@@ -1,7 +1,7 @@
 // lmLite JS runtime
 
 import { AudioRecorder, encodeWav, fetchWavSamples, mixChannels } from './audio.js';
-import { PACKING_OFF, isWebGPUFailure, limitedHeap } from './backend.js';
+import { isWebGPUFailure } from './backend.js';
 import { clearModelCache, getCachedModels, isModelCached, loadModelToCache } from './cache.js';
 import { getHostedModelBase, hostedModelBases, routeHostedModels } from './hosted.js';
 import { getModelInfo, getModelLatestRevision, getModelTask } from './hub.js';
@@ -12,7 +12,8 @@ import { cosineSimilarity, cosineSimilarityBatch } from './similarity.js';
 import { AUDIO_INPUT_TASKS, IMAGE_OUTPUT_TASKS, IMAGE_TASKS, SPEECH_TASKS, SUPPORTED_TASKS, unsupportedTaskError } from './tasks.js';
 import { loadPipelineWithDtypeFallback } from './dtypes.js';
 import { exportModelFiles, exportViaPython } from './export.js';
-import { initClassifier, initEmbedder, initGenerator, initTask } from './loaders.js';
+import { Embedding } from './embedding.js';
+import { initClassifier, initGenerator, initTask } from './loaders.js';
 import { loadTokenizer } from './tokenizer.js';
 import { tokenRecorder, yieldBeforeEachStep } from './tokens.js';
 import { loadTransformers, refreshTransformers } from './vendor.js';
@@ -20,23 +21,15 @@ import { loadTransformers, refreshTransformers } from './vendor.js';
 class BrowserRuntime {
   constructor(config) {
     this.generatorModel = config.generator_model;
-    this.embeddingModel = config.embedding_model;
     this.classificationModel = config.classification_model ?? null;
     this.task = config.task ?? null;
     this.taskModel = config.task_model ?? null;
     this.backend = (config.backend ?? 'wasm').toLowerCase();
-    this.embeddingBackend = config.embedding_backend == null ? null : config.embedding_backend.toLowerCase();
     this.backendFallback = config.backend_fallback ?? true;
     this.imageSize = config.image_size ?? null;  // the shorter side the image processor of a task pipeline resizes to
     this.fallbackReason = null;  // why WebGPU was given up for WASM, if it was
     this.dtype = config.dtype ?? null;
     this.dtypeFallbacks = Array.isArray(config.dtype_fallbacks) ? config.dtype_fallbacks : null;
-    // Optional explicit dtype for the embedding (feature-extraction) pipeline.
-    // Pin it to make embeddings reproducible: a consumer that precomputes anchor
-    // vectors offline must load the SAME quantization the browser runs, or the
-    // cosines (and any margin/threshold tuned on them) drift. When null, the
-    // feature-extraction pipeline keeps Transformers.js's default dtype.
-    this.embeddingDtype = config.embedding_dtype ?? null;
     this.max_new_tokens = config.max_new_tokens ?? 50;
     this.return_full_text = config.return_full_text ?? true;
     this.temperature = config.temperature ?? 0.7;
@@ -46,10 +39,16 @@ class BrowserRuntime {
     this.hostedModels = config.hosted_models ?? [];
 
     this.generator = null;
-    this.embedder = null;
+    this.embedding = new Embedding(this, config);
     this.classifier = null;
     this.taskPipeline = null;
   }
+
+  // The embedding pipeline and its backend are read and set by name (Python reads `embeddingBackend`).
+  get embedder() { return this.embedding.pipeline; }
+  set embedder(pipeline) { this.embedding.pipeline = pipeline; }
+  get embeddingBackend() { return this.embedding.backend; }
+  set embeddingBackend(backend) { this.embedding.backend = backend; }
 
   _loadPipelineWithDtypeFallback(pipelineFn, task, modelId, extraOptions, dtypes) {
     return loadPipelineWithDtypeFallback(this, pipelineFn, task, modelId, extraOptions, dtypes);
@@ -88,9 +87,9 @@ class BrowserRuntime {
       );
     }
 
-    if (this.embeddingBackend !== null && !['wasm', 'webgpu'].includes(this.embeddingBackend)) {
+    if (this.embedding.backend !== null && !['wasm', 'webgpu'].includes(this.embedding.backend)) {
       throw new Error(
-        `Invalid embedding_backend '${this.embeddingBackend}'. Supported backends are 'wasm' and 'webgpu'.`
+        `Invalid embedding_backend '${this.embedding.backend}'. Supported backends are 'wasm' and 'webgpu'.`
       );
     }
 
@@ -120,8 +119,8 @@ class BrowserRuntime {
       await initGenerator(this, load);
     }
 
-    if (this.embeddingModel) {
-      await initEmbedder(this, load);
+    if (this.embedding.model) {
+      await this.embedding.load(load);
     }
 
     if (this.classificationModel) {
@@ -374,32 +373,6 @@ class BrowserRuntime {
     }).join('') + 'Assistant:';
   }
 
-  // A WebGPU embedding that raised or came back empty: free the embedder, load the model on WASM, run once more.
-  async _retryEmbedderOnWasm(reason, call) {
-    console.warn(`WebGPU failed embedding, using WASM: ${reason}`);
-    try {
-      await this._release('embedder');
-    } catch {
-      // The failed embedder is gone either way; a release error must not hide the retry.
-    }
-    try {
-      const { pipeline } = await loadTransformers();
-      const modelId = resolveModelId(this.embeddingModel).replace(/@main$/, '');
-      this.embedder = await pipeline('feature-extraction', modelId, {
-        device: 'wasm',
-        ...(this.hostedModels.includes(modelId) ? { local_files_only: true } : {}),
-        ...(this.embeddingDtype ? { dtype: this.embeddingDtype } : {}),
-        ...(limitedHeap() ? { session_options: PACKING_OFF } : {}),
-      });
-      this.embeddingBackend = 'wasm';
-      this.fallbackReason = reason;
-      return await call();
-    } catch (retryError) {
-      retryError.message = `${retryError.message} (WebGPU had failed first: ${reason})`;
-      throw retryError;
-    }
-  }
-
   // The same for a classifier, which loads on the runtime's backend.
   async _retryClassifierOnWasm(reason, call) {
     console.warn(`WebGPU failed classifying, using WASM: ${reason}`);
@@ -423,39 +396,8 @@ class BrowserRuntime {
     }
   }
 
-  async embed(text) {
-    if (!this.embedder) {
-      throw new Error("No embedding model configured");
-    }
-
-    // Return a single sentence embedding, not the raw per-token tensor.
-    // Without `pooling`, feature-extraction returns the unpooled
-    // [1, tokens, hidden] last_hidden_state; flattening that gives a vector
-    // whose length scales with token count and which is not a sentence
-    // representation, so nearest-neighbour ranking over it is unreliable. Mean
-    // pooling (attention-mask weighted) collapses it to one fixed-dim sentence
-    // vector, as sentence-embedding models such as multilingual-e5 expect.
-    // `normalize: true` makes the returned `.data` unit-length so a consumer
-    // doing a bare dot product gets cosine similarity; it only rescales and
-    // does not change the ranking of a consumer that normalizes itself.
-    const call = () => this.embedder(text, { pooling: "mean", normalize: true });
-    let result;
-    try {
-      result = await call();
-    } catch (error) {
-      if (this.embeddingBackend !== 'webgpu' || !isWebGPUFailure(error)) {
-        throw error;
-      }
-      refreshTransformers();
-      if (!this.backendFallback) {
-        throw error;
-      }
-      result = await this._retryEmbedderOnWasm(String(error?.message ?? error), call);
-    }
-    if (this.embeddingBackend === 'webgpu' && this.backendFallback && result.data.length === 0) {
-      result = await this._retryEmbedderOnWasm('WebGPU returned an empty embedding', call);
-    }
-    return Array.from(result.data);
+  embed(text) {
+    return this.embedding.run(text);
   }
 
   async classify(text, top_k = null) {

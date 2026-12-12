@@ -1132,6 +1132,100 @@
     };
   }
 
+  // src/lmlite/js/embedding.js
+  var Embedding = class {
+    constructor(rt, config) {
+      this.rt = rt;
+      this.model = config.embedding_model;
+      this.backend = config.embedding_backend == null ? null : config.embedding_backend.toLowerCase();
+      this.dtype = config.embedding_dtype ?? null;
+      this.pipeline = null;
+    }
+    async load({ pipeline, env, report, onProgress, sourceOptions }) {
+      try {
+        const embeddingModelId = resolveModelId(this.model).replace(/@main$/, "");
+        report(embeddingModelId, "loading");
+        console.log(`Loading embedding model: ${embeddingModelId}`);
+        const embeddingOptions = {
+          ...sourceOptions(embeddingModelId),
+          progress_callback: onProgress(embeddingModelId)
+        };
+        if (this.dtype) {
+          console.log(`Pinning embedding dtype: ${this.dtype}`);
+        }
+        const { value, backend, reason } = await loadWithBackendFallback({
+          device: this.backend,
+          enabled: this.rt.backendFallback,
+          what: embeddingModelId,
+          load: (device) => pipeline("feature-extraction", embeddingModelId, {
+            ...embeddingOptions,
+            ...device === null ? {} : { device },
+            ...this.dtype ? { dtype: this.dtype } : {},
+            ...limitedHeap() ? { session_options: PACKING_OFF } : {}
+          })
+        });
+        this.pipeline = value;
+        if (reason) {
+          this.backend = backend;
+          this.rt.fallbackReason = reason;
+        }
+        console.log(`Embedding model loaded successfully: ${this.model}`);
+      } catch (error) {
+        throw new Error(
+          `Failed to load embedding model '${this.model}': ${error.message}`
+        );
+      }
+    }
+    async run(text) {
+      if (!this.pipeline) {
+        throw new Error("No embedding model configured");
+      }
+      const call = () => this.pipeline(text, { pooling: "mean", normalize: true });
+      let result;
+      try {
+        result = await call();
+      } catch (error) {
+        if (this.backend !== "webgpu" || !isWebGPUFailure(error)) {
+          throw error;
+        }
+        refreshTransformers();
+        if (!this.rt.backendFallback) {
+          throw error;
+        }
+        result = await this._retryOnWasm(String(error?.message ?? error), call);
+      }
+      if (this.backend === "webgpu" && this.rt.backendFallback && result.data.length === 0) {
+        result = await this._retryOnWasm("WebGPU returned an empty embedding", call);
+      }
+      return Array.from(result.data);
+    }
+    // A WebGPU embedding that raised or came back empty: free the embedder, load the model on WASM, run once more.
+    async _retryOnWasm(reason, call) {
+      const rt = this.rt;
+      console.warn(`WebGPU failed embedding, using WASM: ${reason}`);
+      try {
+        await rt._release("embedder");
+      } catch {
+      }
+      try {
+        const { pipeline } = await loadTransformers();
+        const modelId = resolveModelId(this.model).replace(/@main$/, "");
+        this.pipeline = await pipeline("feature-extraction", modelId, {
+          device: "wasm",
+          ...rt.hostedModels.includes(modelId) ? { local_files_only: true } : {},
+          ...this.dtype ? { dtype: this.dtype } : {},
+          ...limitedHeap() ? { session_options: PACKING_OFF } : {}
+        });
+        this.backend = "wasm";
+        rt.fallbackReason = reason;
+        return await call();
+      } catch (retryError) {
+        retryError.message = `${retryError.message} (WebGPU had failed first: ${reason})`;
+        throw retryError;
+      }
+    }
+  };
+
   // src/lmlite/js/tokens.js
   function tokenDistribution(logits, n) {
     let max = -Infinity;
@@ -1245,41 +1339,6 @@
       rt._useBackend(backend, reason);
     } catch (error) {
       throw loadFailure({ stage, what: "text-generation", model: rt.generatorModel, backend: rt.backend, error, env });
-    }
-  }
-  async function initEmbedder(rt, { pipeline, env, report, onProgress, sourceOptions }) {
-    try {
-      const embeddingModelId = resolveModelId(rt.embeddingModel).replace(/@main$/, "");
-      report(embeddingModelId, "loading");
-      console.log(`Loading embedding model: ${embeddingModelId}`);
-      const embeddingOptions = {
-        ...sourceOptions(embeddingModelId),
-        progress_callback: onProgress(embeddingModelId)
-      };
-      if (rt.embeddingDtype) {
-        console.log(`Pinning embedding dtype: ${rt.embeddingDtype}`);
-      }
-      const { value, backend, reason } = await loadWithBackendFallback({
-        device: rt.embeddingBackend,
-        enabled: rt.backendFallback,
-        what: embeddingModelId,
-        load: (device) => pipeline("feature-extraction", embeddingModelId, {
-          ...embeddingOptions,
-          ...device === null ? {} : { device },
-          ...rt.embeddingDtype ? { dtype: rt.embeddingDtype } : {},
-          ...limitedHeap() ? { session_options: PACKING_OFF } : {}
-        })
-      });
-      rt.embedder = value;
-      if (reason) {
-        rt.embeddingBackend = backend;
-        rt.fallbackReason = reason;
-      }
-      console.log(`Embedding model loaded successfully: ${rt.embeddingModel}`);
-    } catch (error) {
-      throw new Error(
-        `Failed to load embedding model '${rt.embeddingModel}': ${error.message}`
-      );
     }
   }
   async function initClassifier(rt, { pipeline, env, report, onProgress, sourceOptions }) {
@@ -1402,18 +1461,15 @@
   var BrowserRuntime = class {
     constructor(config) {
       this.generatorModel = config.generator_model;
-      this.embeddingModel = config.embedding_model;
       this.classificationModel = config.classification_model ?? null;
       this.task = config.task ?? null;
       this.taskModel = config.task_model ?? null;
       this.backend = (config.backend ?? "wasm").toLowerCase();
-      this.embeddingBackend = config.embedding_backend == null ? null : config.embedding_backend.toLowerCase();
       this.backendFallback = config.backend_fallback ?? true;
       this.imageSize = config.image_size ?? null;
       this.fallbackReason = null;
       this.dtype = config.dtype ?? null;
       this.dtypeFallbacks = Array.isArray(config.dtype_fallbacks) ? config.dtype_fallbacks : null;
-      this.embeddingDtype = config.embedding_dtype ?? null;
       this.max_new_tokens = config.max_new_tokens ?? 50;
       this.return_full_text = config.return_full_text ?? true;
       this.temperature = config.temperature ?? 0.7;
@@ -1422,9 +1478,22 @@
       this.hostedModelBase = config.hosted_model_base ?? null;
       this.hostedModels = config.hosted_models ?? [];
       this.generator = null;
-      this.embedder = null;
+      this.embedding = new Embedding(this, config);
       this.classifier = null;
       this.taskPipeline = null;
+    }
+    // The embedding pipeline and its backend are read and set by name (Python reads `embeddingBackend`).
+    get embedder() {
+      return this.embedding.pipeline;
+    }
+    set embedder(pipeline) {
+      this.embedding.pipeline = pipeline;
+    }
+    get embeddingBackend() {
+      return this.embedding.backend;
+    }
+    set embeddingBackend(backend) {
+      this.embedding.backend = backend;
     }
     _loadPipelineWithDtypeFallback(pipelineFn, task, modelId, extraOptions, dtypes) {
       return loadPipelineWithDtypeFallback(this, pipelineFn, task, modelId, extraOptions, dtypes);
@@ -1458,9 +1527,9 @@
           `Invalid backend '${this.backend}'. Supported backends are 'wasm' and 'webgpu'.`
         );
       }
-      if (this.embeddingBackend !== null && !["wasm", "webgpu"].includes(this.embeddingBackend)) {
+      if (this.embedding.backend !== null && !["wasm", "webgpu"].includes(this.embedding.backend)) {
         throw new Error(
-          `Invalid embedding_backend '${this.embeddingBackend}'. Supported backends are 'wasm' and 'webgpu'.`
+          `Invalid embedding_backend '${this.embedding.backend}'. Supported backends are 'wasm' and 'webgpu'.`
         );
       }
       if (this.task !== null && !SUPPORTED_TASKS.includes(this.task)) {
@@ -1484,8 +1553,8 @@
       if (this.generatorModel) {
         await initGenerator(this, load);
       }
-      if (this.embeddingModel) {
-        await initEmbedder(this, load);
+      if (this.embedding.model) {
+        await this.embedding.load(load);
       }
       if (this.classificationModel) {
         await initClassifier(this, load);
@@ -1710,30 +1779,6 @@
 `;
       }).join("") + "Assistant:";
     }
-    // A WebGPU embedding that raised or came back empty: free the embedder, load the model on WASM, run once more.
-    async _retryEmbedderOnWasm(reason, call) {
-      console.warn(`WebGPU failed embedding, using WASM: ${reason}`);
-      try {
-        await this._release("embedder");
-      } catch {
-      }
-      try {
-        const { pipeline } = await loadTransformers();
-        const modelId = resolveModelId(this.embeddingModel).replace(/@main$/, "");
-        this.embedder = await pipeline("feature-extraction", modelId, {
-          device: "wasm",
-          ...this.hostedModels.includes(modelId) ? { local_files_only: true } : {},
-          ...this.embeddingDtype ? { dtype: this.embeddingDtype } : {},
-          ...limitedHeap() ? { session_options: PACKING_OFF } : {}
-        });
-        this.embeddingBackend = "wasm";
-        this.fallbackReason = reason;
-        return await call();
-      } catch (retryError) {
-        retryError.message = `${retryError.message} (WebGPU had failed first: ${reason})`;
-        throw retryError;
-      }
-    }
     // The same for a classifier, which loads on the runtime's backend.
     async _retryClassifierOnWasm(reason, call) {
       console.warn(`WebGPU failed classifying, using WASM: ${reason}`);
@@ -1755,28 +1800,8 @@
         throw retryError;
       }
     }
-    async embed(text) {
-      if (!this.embedder) {
-        throw new Error("No embedding model configured");
-      }
-      const call = () => this.embedder(text, { pooling: "mean", normalize: true });
-      let result;
-      try {
-        result = await call();
-      } catch (error) {
-        if (this.embeddingBackend !== "webgpu" || !isWebGPUFailure(error)) {
-          throw error;
-        }
-        refreshTransformers();
-        if (!this.backendFallback) {
-          throw error;
-        }
-        result = await this._retryEmbedderOnWasm(String(error?.message ?? error), call);
-      }
-      if (this.embeddingBackend === "webgpu" && this.backendFallback && result.data.length === 0) {
-        result = await this._retryEmbedderOnWasm("WebGPU returned an empty embedding", call);
-      }
-      return Array.from(result.data);
+    embed(text) {
+      return this.embedding.run(text);
     }
     async classify(text, top_k = null) {
       if (!this.classifier) {
