@@ -123,11 +123,11 @@ def test_png_encoding_works_inside_a_web_worker(source_server):
     assert png_size(result["heads"][0]) == (612, 408) and result["structure"]["channels"] == 4
 
 
-# Runs in a Python kernel: every task through LLM.pipeline, with PNG bytes, NumPy arrays and the content of the images.
+# Runs in a Python kernel: every task through TextGenerator.pipeline, with PNG bytes, NumPy arrays and the content of the images.
 KERNEL_CODE = r"""
 import json, struct
 import numpy as np
-from lmlite import LLM
+from lmlite import TextGenerator
 
 URLS = __URLS__
 DTYPES = __DTYPES__
@@ -140,7 +140,7 @@ def size(png):
 res = {}
 for task, model in __MODELS__.items():
     url = URLS.get(task, TIGER)
-    pipe = await LLM.pipeline(task, model=model, **({"dtype": DTYPES[task]} if task in DTYPES else {}))
+    pipe = await TextGenerator.pipeline(task, model=model, **({"dtype": DTYPES[task]} if task in DTYPES else {}))
     out = await pipe(url)
     pixels = await pipe(url, as_array=True)  # the same result as arrays, to look at what is in the images
     if task == "depth-estimation":

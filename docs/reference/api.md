@@ -23,7 +23,7 @@ Generated from the docstrings. For how to use these, see the [guides](../guides/
 ## Language models
 
 ```{eval-rst}
-.. autoclass:: lmlite.LLM
+.. autoclass:: lmlite.TextGenerator
    :members:
    :inherited-members:
 ```

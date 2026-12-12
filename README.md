@@ -25,10 +25,10 @@ Package version: `0.18.0`
 ## Quick start
 
 ```python
-from lmlite import LLM, Classifier, Embedder, pipeline
+from lmlite import TextGenerator, Classifier, Embedder, pipeline
 
 # Chat with a small instruction-tuned model
-llm = await LLM.create(generator_model="HuggingFaceTB/SmolLM2-360M-Instruct", backend="wasm", dtype="fp16")
+llm = await TextGenerator.create(generator_model="HuggingFaceTB/SmolLM2-360M-Instruct", backend="wasm", dtype="fp16")
 print(await llm.chat([{"role": "user", "content": "Explain embeddings in simple terms."}]))
 
 # Chat with memory: keep the conversation in a list and pass it back at each turn
@@ -54,7 +54,7 @@ print(await detector("https://huggingface.co/datasets/Xenova/transformers.js-doc
 ## What you get
 
 - **`pipeline()`**: Transformers.js tasks as awaitable Python callables (vision, speech, audio, images out, translation, zero-shot classification), with `map()` over many inputs, progress and cancel.
-- **`LLM`, `Embedder`, `Classifier`**: generation and chat with streaming and token probabilities; sentence embeddings with similarity search; text classification.
+- **`TextGenerator`, `Embedder`, `Classifier`**: generation and chat with streaming and token probabilities; sentence embeddings with similarity search; text classification.
 - **`OnnxModel`**: any single `.onnx` file, NumPy in and NumPy out, with caching, hosted files and a SHA-256 check.
 - **Notebook widgets**: record the microphone, take a photo with the camera, manage the model cache.
 - **Local and private**: inference runs in your browser, on WebAssembly or WebGPU, with no server and no API key. Downloaded models stay cached and can be exported as ZIP files.
@@ -62,7 +62,7 @@ print(await detector("https://huggingface.co/datasets/Xenova/transformers.js-doc
 
 Extras: `images` (NumPy and Pillow), `audio` and `camera` (the widgets), `native`.
 
-> **Note:** Installing the package on a desktop does **not** run models in a browser. `pipeline()`, `OnnxModel`, `LLM`, `Embedder`, `Classifier` and the widgets need a browser kernel (xeus-python or the JupyterLite Pyodide kernel) with JavaScript interoperability. The native extra covers `Embedder`, `Classifier`, greedy `LLM.generate()`, `OnnxModel` and `tokenizer()`. See [docs/RUNTIME.md](https://github.com/decitre/lmlite/blob/main/docs/RUNTIME.md).
+> **Note:** Installing the package on a desktop does **not** run models in a browser. `pipeline()`, `OnnxModel`, `TextGenerator`, `Embedder`, `Classifier` and the widgets need a browser kernel (xeus-python or the JupyterLite Pyodide kernel) with JavaScript interoperability. The native extra covers `Embedder`, `Classifier`, greedy `TextGenerator.generate()`, `OnnxModel` and `tokenizer()`. See [docs/RUNTIME.md](https://github.com/decitre/lmlite/blob/main/docs/RUNTIME.md).
 
 ## Notebooks
 

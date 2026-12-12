@@ -96,7 +96,7 @@ The tasks, by theme:
 
 **Embedder, Classifier and tokenizer**
 
-- `embedder-smoke`: `Embedder`, `Classifier`, and that `LLM.create(embedding_model=...)` is refused.
+- `embedder-smoke`: `Embedder`, `Classifier`, and that `TextGenerator.create(embedding_model=...)` is refused.
 - `tokenizer-smoke`, `xeus-tokenizer-smoke`: `tokenizer()` against reference ids from the Rust `tokenizers` library on a bundled Unigram tokenizer (`tests/fixtures/models/lmlite/tiny-unigram/`), with no weight or Hub request, and plain Python ints from `encode()`. Regenerate with `pixi run --environment model-fixture generate-tokenizer-fixture`.
 
 **ONNX models**
@@ -196,7 +196,7 @@ pixi run hf HuggingFaceTB/SmolLM2-360M-Instruct -- \
 
 For models stored elsewhere, pass their `<namespace>/<model>/` tree with `-M /path/to/models` (outside `workspace/`, which the build recreates).
 
-`-m` and `-M` copy the model files into each site at `files/models/<namespace>/<model>/`, after `jupyter lite build`, so they are not in the kernel's mounted files or the file browser. Every file is hosted, including all ONNX variants: download only the ones you load, or set `MODEL_DTYPES` to host only the first listed dtype each model has, for example `MODEL_DTYPES="q8 int8 fp32" pixi run jupyterlite -m`. A `files/models/manifest.json` lets `LLM.create(...)` find the hosted models and load them over HTTP with caching and progress. A missing file is an error: nothing is downloaded from Hugging Face instead. Sources need a `<namespace>/<model>/config.json` layout (ZIP-only sources are not supported by the build), and a requested source that is missing or empty fails the build. Loading ZIPs from `local_models_path` and `export_models()` still work.
+`-m` and `-M` copy the model files into each site at `files/models/<namespace>/<model>/`, after `jupyter lite build`, so they are not in the kernel's mounted files or the file browser. Every file is hosted, including all ONNX variants: download only the ones you load, or set `MODEL_DTYPES` to host only the first listed dtype each model has, for example `MODEL_DTYPES="q8 int8 fp32" pixi run jupyterlite -m`. A `files/models/manifest.json` lets `TextGenerator.create(...)` find the hosted models and load them over HTTP with caching and progress. A missing file is an error: nothing is downloaded from Hugging Face instead. Sources need a `<namespace>/<model>/config.json` layout (ZIP-only sources are not supported by the build), and a requested source that is missing or empty fails the build. Loading ZIPs from `local_models_path` and `export_models()` still work.
 
 Every build also self-hosts Transformers.js: the version pinned by `TRANSFORMERS_VERSION` in `src/lmlite/js/index.js` and the onnxruntime-web files go into `vendor/transformers/` (cached in `~/.cache/jl-forge/lmlite-transformers/`). `lmlite.js` falls back to jsDelivr outside such a site. `OnnxModel` needs the Transformers.js file too, for the onnxruntime-web version and the wasm file paths, so a site that only runs ONNX models still ships it. If a site that has `version.txt` cannot load one of the files, the browser console says it is using jsDelivr. With `-m` the site makes no request to another host: `pytest tests/browser/test_self_hosted_site.py -m browser` checks it.
 

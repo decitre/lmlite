@@ -18,7 +18,7 @@ It is not a training toolkit, a production inference service, a vector database 
 
 ## Native Python and Node.js
 
-The Python API needs a browser `js` bridge, which a normal CPython process or server-backed Jupyter kernel lacks. There, `pip install 'lmlite[native]'` adds a headless onnxruntime backend for `Embedder`, `Classifier`, greedy `LLM.generate()`, `OnnxModel` and `tokenizer()` (see [the native guide](guides/native-backend.md)); other calls, such as `pipeline()`, raise an error saying they need a browser kernel. It is for tuning models, not for serving.
+The Python API needs a browser `js` bridge, which a normal CPython process or server-backed Jupyter kernel lacks. There, `pip install 'lmlite[native]'` adds a headless onnxruntime backend for `Embedder`, `Classifier`, greedy `TextGenerator.generate()`, `OnnxModel` and `tokenizer()` (see [the native guide](guides/native-backend.md)); other calls, such as `pipeline()`, raise an error saying they need a browser kernel. It is for tuning models, not for serving.
 
 Node.js is not supported for inference: the runtime uses browser APIs such as the Cache API. It is fine for development tests.
 
@@ -64,5 +64,5 @@ One owner's hand runs, mostly single runs and not a test matrix. The issues have
 
 What this means in practice:
 - **An adapter does not mean WebGPU works.** It can return nothing or fail at the first run. The library retries once on WASM (#152 to #159), but not a slow run or a crashed tab.
-- **WebGPU is not always faster,** so `LLM` defaults to WASM and WebGPU is an opt-in (#114). Use `dtype="q4"` with it; `q4` is slow on WASM.
+- **WebGPU is not always faster,** so `TextGenerator` defaults to WASM and WebGPU is an opt-in (#114). Use `dtype="q4"` with it; `q4` is slow on WASM.
 - **Check which backend ran** with `llm.backend` or the apps' Debug box, and use `backend_fallback=False` to prove the GPU ran.

@@ -122,14 +122,14 @@ class TestCachedModels:
 
 
 class TestLLMExportModels:
-    """Test LLM.export_models()."""
+    """Test TextGenerator.export_models()."""
 
     async def test_export_models_already_exists(self, capsys):
         """Test that export skips if zip already exists."""
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         mock_js_instance = MagicMock()
-        llm = LLM(mock_js_instance, models=["gpt2"])
+        llm = TextGenerator(mock_js_instance, models=["gpt2"])
 
         with (
             patch("os.path.exists", side_effect=lambda p: "model-Xenova-gpt2@" in p),
@@ -142,11 +142,11 @@ class TestLLMExportModels:
 
     async def test_export_models_string_result(self, capsys):
         """Test handling string result from JS side."""
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         mock_js_instance = MagicMock()
         mock_js_instance.exportModelFiles = AsyncMock(return_value="Export complete")
-        llm = LLM(mock_js_instance, models=["gpt2"])
+        llm = TextGenerator(mock_js_instance, models=["gpt2"])
 
         with patch("os.path.exists", return_value=False):
             await llm.export_models()
@@ -156,7 +156,7 @@ class TestLLMExportModels:
 
     async def test_export_models_with_js_files(self, capsys):
         """Test exporting model files when JS returns file objects."""
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         mock_js_instance = MagicMock()
         mock_result = MagicMock()
@@ -167,7 +167,7 @@ class TestLLMExportModels:
         mock_file1.data.to_py = MagicMock(return_value=b'{"key": "value"}')
         mock_result.files = [mock_file1]
         mock_js_instance.exportModelFiles = AsyncMock(return_value=mock_result)
-        llm = LLM(mock_js_instance, models=["gpt2"])
+        llm = TextGenerator(mock_js_instance, models=["gpt2"])
 
         with tempfile.TemporaryDirectory() as tmpdir:
             with patch("os.path.exists", return_value=False), patch("os.makedirs"):
@@ -187,10 +187,10 @@ class TestLLMExportModels:
 
     async def test_export_models_no_models(self, capsys):
         """Test export_models when no models are configured."""
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         mock_js_instance = MagicMock()
-        llm = LLM(mock_js_instance)
+        llm = TextGenerator(mock_js_instance)
 
         await llm.export_models()
 
@@ -211,7 +211,7 @@ class TestModelInfo:
         return js
 
     async def test_model_info_returns_js_metadata(self, js):
-        from lmlite import LLM, ModelInfo
+        from lmlite import TextGenerator, ModelInfo
 
         payload = {
             "model_id": "HuggingFaceTB/SmolLM2-360M-Instruct",
@@ -226,25 +226,25 @@ class TestModelInfo:
         }
         js.lmLite.getModelInfo = AsyncMock(return_value=payload)
 
-        info = await LLM.model_info("HuggingFaceTB/SmolLM2-360M-Instruct", backend="wasm", dtype="q4")
+        info = await TextGenerator.model_info("HuggingFaceTB/SmolLM2-360M-Instruct", backend="wasm", dtype="q4")
 
         assert info == ModelInfo(**payload)
         assert info.download_bytes is None
         js.lmLite.getModelInfo.assert_awaited_once_with("HuggingFaceTB/SmolLM2-360M-Instruct", None, "wasm", "q4")
 
     async def test_model_info_requires_current_runtime(self, js):
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         with pytest.raises(RuntimeError, match="getModelInfo"):
-            await LLM.model_info("gpt2")
+            await TextGenerator.model_info("gpt2")
 
     @pytest.mark.parametrize("tag", ["feature-extraction", None])
     async def test_model_task_returns_hub_tag(self, js, tag):
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         js.lmLite.getModelTask = AsyncMock(return_value=tag)
 
-        assert await LLM.model_task("all-MiniLM-L6-v2") == tag
+        assert await TextGenerator.model_task("all-MiniLM-L6-v2") == tag
         js.lmLite.getModelTask.assert_awaited_once_with("all-MiniLM-L6-v2")
 
 

@@ -88,9 +88,9 @@ HEAP_1GB = """(() => {
 })()"""
 KERNEL_DISTILGPT2 = """
 import json
-from lmlite import LLM
+from lmlite import TextGenerator
 
-llm = await LLM.create(generator_model="distilgpt2", backend="wasm", dtype="q8", quiet=True, max_new_tokens=8, do_sample=False)
+llm = await TextGenerator.create(generator_model="distilgpt2", backend="wasm", dtype="q8", quiet=True, max_new_tokens=8, do_sample=False)
 text = await llm.generate("Python is")
 await llm.dispose()
 print("RESULT" + json.dumps({"generated": bool(text)}))

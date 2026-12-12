@@ -68,12 +68,12 @@ class Embedder(Session):
                 ``Xenova/`` namespace.
             backend: ``"wasm"`` or ``"webgpu"``, or ``"native"`` for the onnxruntime backend outside a browser. ``None``
                 (the default) leaves the device to Transformers.js. With ``"webgpu"``, a failure specific to WebGPU is retried
-                once on ``"wasm"`` unless ``backend_fallback=False`` (see ``LLM.create()``); any other failure is not
+                once on ``"wasm"`` unless ``backend_fallback=False`` (see ``TextGenerator.create()``); any other failure is not
                 retried.
             dtype: Pins the weights, for example ``"q8"``, so the vectors are reproducible. There is no fallback to
                 another dtype. ``None`` (the default) keeps the Transformers.js default.
-            progress_callback: Called with a dict per loading event, as for ``LLM.create()``.
-            **options: The other loading options of ``LLM.create()``: ``hosted_models_url``, ``auto_detect_local`` and
+            progress_callback: Called with a dict per loading event, as for ``TextGenerator.create()``.
+            **options: The other loading options of ``TextGenerator.create()``: ``hosted_models_url``, ``auto_detect_local`` and
                 ``local_models_path``, ``backend_fallback`` and ``quiet`` (no progress bar and no loading messages).
 
         Returns:

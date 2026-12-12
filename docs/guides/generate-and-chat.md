@@ -1,18 +1,18 @@
 # Generate text and chat
 
-## Creating an LLM Instance
+## Creating a TextGenerator Instance
 
-`LLM.create(...)` displays `tqdm` download progress (from the `notebook` extra: `pip install 'lmlite[notebook]'`; without `tqdm` there is no progress line, and a JupyterLite site build takes the extra, as `lite-build.sh` does) in the notebook cell, with status messages during model preparation, initialization, and warm-up. Browser kernels explicitly use notebook widgets when `ipywidgets` is available, without starting a background monitor thread. Missing widget support produces a warning and text progress instead. The JupyterLite frontend must also support widgets to render the bar. The cell stays busy until initialization and warm-up finish.
+`TextGenerator.create(...)` displays `tqdm` download progress (from the `notebook` extra: `pip install 'lmlite[notebook]'`; without `tqdm` there is no progress line, and a JupyterLite site build takes the extra, as `lite-build.sh` does) in the notebook cell, with status messages during model preparation, initialization, and warm-up. Browser kernels explicitly use notebook widgets when `ipywidgets` is available, without starting a background monitor thread. Missing widget support produces a warning and text progress instead. The JupyterLite frontend must also support widgets to render the bar. The cell stays busy until initialization and warm-up finish.
 
 Phases without measurable byte progress show a status rather than a zero-byte counter; successful initialization ends at 100%. Cached models may initialize without any download progress. Model weights and inference sessions still require sufficient browser memory even when files are fetched individually.
 
 ```python
-from lmlite import LLM
+from lmlite import TextGenerator
 
-# Create LLM instance (downloads model on first run)
+# Create TextGenerator instance (downloads model on first run)
 # You can pass either a full model ID ("Xenova/gpt2") or a short name ("gpt2").
 # Short names default to the Xenova namespace.
-llm = await LLM.create(generator_model="gpt2")
+llm = await TextGenerator.create(generator_model="gpt2")
 ```
 
 ## Text Generation
@@ -38,12 +38,12 @@ print(response)
 
 ## Generation Without Prompt Echo
 
-For generation without prompt echo, pass `return_full_text=False` to `LLM.create()`. This forwards the option to Transformers.js; `generate(prompt)` then returns only the continuation, with no Python-side prompt removal needed.
+For generation without prompt echo, pass `return_full_text=False` to `TextGenerator.create()`. This forwards the option to Transformers.js; `generate(prompt)` then returns only the continuation, with no Python-side prompt removal needed.
 
 The default, `True`, preserves full-text output. Custom chat wrappers using `False` should consume the returned answer directly rather than stripping a prompt prefix. This option does not apply a model-specific chat template or prevent repetition.
 
 ```python
-llm = await LLM.create(
+llm = await TextGenerator.create(
     generator_model="gpt2",
     return_full_text=False
 )

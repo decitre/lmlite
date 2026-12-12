@@ -76,12 +76,12 @@ async def tokenizer(model=None, *, tokenizer_json=None, tokenizer_config=None, h
 
     Args:
         model: A model ID or name. Its ``tokenizer.json`` (and ``tokenizer_config.json`` when there is one) come from
-            the hosted ``files/models/`` snapshot first, then from the Hub, as for ``LLM.create()``. Pass this or
+            the hosted ``files/models/`` snapshot first, then from the Hub, as for ``TextGenerator.create()``. Pass this or
             ``tokenizer_json``, not both.
         tokenizer_json: An HTTP(S) URL, or a path relative to the JupyterLite site root such as
             ``"files/models/org/name/tokenizer.json"``. Paths in the kernel's virtual file system are not supported.
         tokenizer_config: The URL or path of a ``tokenizer_config.json``, only with ``tokenizer_json``.
-        hosted_models_url: An explicit URL of a hosted models directory, as for ``LLM.create()``.
+        hosted_models_url: An explicit URL of a hosted models directory, as for ``TextGenerator.create()``.
 
     Returns:
         A ``Tokenizer``. Each call loads an independent handle.

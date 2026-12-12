@@ -226,7 +226,7 @@ async def model_task(model):
 async def hosted_base(model_id, *, hosted_models_url=None):
     """Where a model would load from: the base URL of the hosted models that serve it, if any.
 
-    It uses the discovery of ``LLM.create()``: the site's ``files/models/manifest.json``, or ``hosted_models_url``.
+    It uses the discovery of ``TextGenerator.create()``: the site's ``files/models/manifest.json``, or ``hosted_models_url``.
     Revisions other than ``@main`` are never hosted.
 
     Args:

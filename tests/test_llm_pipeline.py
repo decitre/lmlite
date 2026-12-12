@@ -14,7 +14,7 @@ class TestLLMPipeline:
     async def test_pipeline_loads_task_model_with_shared_options(self, monkeypatch):
         import sys
 
-        from lmlite import LLM, Pipeline
+        from lmlite import TextGenerator, Pipeline
 
         mock_js_instance = MagicMock()
         mock_js_instance.init = AsyncMock()
@@ -25,7 +25,7 @@ class TestLLMPipeline:
         monkeypatch.setitem(sys.modules, "js", mock_js_module)
 
         with patch("lmlite._bridge.ensure_runtime"):
-            pipe = await LLM.pipeline("translation", model="opus-mt-en-fr", backend="webgpu", dtype="fp32")
+            pipe = await TextGenerator.pipeline("translation", model="opus-mt-en-fr", backend="webgpu", dtype="fp32")
 
         assert isinstance(pipe, Pipeline)
         assert (pipe.task, pipe.model) == ("translation", "opus-mt-en-fr")
@@ -60,14 +60,14 @@ class TestLLMPipeline:
         assert mock_js_module.lmLite.createRuntime.call_count == 1  # the bad sizes were refused before loading
 
     async def test_unsupported_task_lists_supported_tasks(self):
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         with pytest.raises(ValueError, match="Unsupported task 'image-to-text'.*zero-shot-classification"):
-            await LLM.pipeline("image-to-text", model="m")
+            await TextGenerator.pipeline("image-to-text", model="m")
         with pytest.raises(ValueError, match="requires a model"):
-            await LLM.pipeline("translation", model=None)
+            await TextGenerator.pipeline("translation", model=None)
         with pytest.raises(TypeError, match="generator_model"):
-            await LLM.pipeline("translation", model="m", generator_model="gpt2")
+            await TextGenerator.pipeline("translation", model="m", generator_model="gpt2")
 
     async def test_zero_shot_forwards_labels_as_json_options(self):
         from lmlite import Pipeline

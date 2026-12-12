@@ -33,7 +33,7 @@ Quantized (`q8`/`int8`) embeddings are not bit-identical across backends. These 
 │ Python kernel in the browser (JupyterLite)   │
 │   xeus-python or Pyodide                     │
 │                                              │
-│   from lmlite import pipeline, LLM, ...      │
+│   from lmlite import pipeline, TextGenerator, ...      │
 │   detector = await pipeline(...)             │
 │   detections = await detector(photo)         │
 └──────────────────┬───────────────────────────┘

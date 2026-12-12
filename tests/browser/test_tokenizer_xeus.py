@@ -1,7 +1,7 @@
 # Copyright 2026 Emmanuel Decitre
 # SPDX-License-Identifier: Apache-2.0
 
-"""LLM.tokenizer() in a real xeus-python kernel, built into a JupyterLite site from the current source."""
+"""TextGenerator.tokenizer() in a real xeus-python kernel, built into a JupyterLite site from the current source."""
 
 import json
 import os
@@ -19,12 +19,12 @@ TIMEOUT = int(os.getenv("LMLITE_MODEL_TIMEOUT_MS", "300000"))
 # Runs in the kernel; prints one RESULT line with everything the test asserts on.
 KERNEL_CODE = r"""
 import json, time
-from lmlite import LLM
+from lmlite import TextGenerator
 
 cases = json.load(open("models/lmlite/tiny-unigram/fixture.json", encoding="utf-8"))["cases"]
 res = {}
-tok = await LLM.tokenizer("lmlite/tiny-unigram")
-bare = await LLM.tokenizer(tokenizer_json="files/models/lmlite/tiny-unigram/tokenizer.json")
+tok = await TextGenerator.tokenizer("lmlite/tiny-unigram")
+bare = await TextGenerator.tokenizer(tokenizer_json="files/models/lmlite/tiny-unigram/tokenizer.json")
 res["vocab_size"] = tok.vocab_size
 res["ids"] = [tok.encode(c["text"]) for c in cases]
 res["ids_with_special_tokens"] = [tok.encode(c["text"], add_special_tokens=True) for c in cases]
@@ -46,7 +46,7 @@ try:
 except RuntimeError as exc:
     res["closed"] = str(exc)
 try:
-    await LLM.tokenizer(tokenizer_json="files/models/missing/tokenizer.json")
+    await TextGenerator.tokenizer(tokenizer_json="files/models/missing/tokenizer.json")
 except Exception as exc:
     res["missing"] = str(exc)
 print("RESULT" + json.dumps(res))
