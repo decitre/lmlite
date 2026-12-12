@@ -115,11 +115,11 @@ def test_an_undecodable_image_fails_only_itself(source_server):
 # Runs in a Python kernel: the same inputs one by one and with map(), through the bridge's progress callback.
 KERNEL_CODE = r"""
 import json
-from lmlite import LLM
+from lmlite import TextGenerator
 
 texts = TEXTS_JSON
 labels = ["technology", "sports", "cooking"]
-pipe = await LLM.pipeline("zero-shot-classification", model="MODEL")
+pipe = await TextGenerator.pipeline("zero-shot-classification", model="MODEL")
 single = [await pipe(text, candidate_labels=labels) for text in texts]
 progress = []
 batched = await pipe.map(texts, batch_size=4, progress_callback=lambda *args: progress.append(list(args)), candidate_labels=labels)

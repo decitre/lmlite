@@ -42,8 +42,8 @@ class Classifier(Session):
             dtype: The weights to load, such as ``"fp32"``. By default the first of ``q8``, ``int8`` and ``fp32`` that
                 exists.
             dtype_fallbacks: Dtypes to try in order; takes precedence over ``dtype``.
-            progress_callback: Called with a dict per loading event, as for ``LLM.create()``.
-            **options: The other loading options of ``LLM.create()``: ``hosted_models_url``, ``auto_detect_local`` and
+            progress_callback: Called with a dict per loading event, as for ``TextGenerator.create()``.
+            **options: The other loading options of ``TextGenerator.create()``: ``hosted_models_url``, ``auto_detect_local`` and
                 ``local_models_path``, ``backend_fallback`` and ``quiet`` (no progress bar and no loading messages).
 
         Returns:

@@ -397,7 +397,7 @@ def install_fakes(monkeypatch):
         async def create(cls, model, *, backend="wasm", dtype=None, **options):
             return cls({"classification_model": model, "backend": backend, "dtype": dtype, **options})
 
-    monkeypatch.setattr("lmlite.LLM", ExampleLLM)
+    monkeypatch.setattr("lmlite.TextGenerator", ExampleLLM)
     monkeypatch.setattr("lmlite.Embedder", ExampleEmbedder)
     monkeypatch.setattr("lmlite.Classifier", ExampleClassifier)
     for name in ("pipeline", "tokenizer", "model_info", "model_task", "hosted_base"):

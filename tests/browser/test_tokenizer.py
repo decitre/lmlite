@@ -82,7 +82,7 @@ def test_pyodide_encode_returns_plain_ints_synchronously(page, source_server):
     result = page.evaluate(
         """async ({server, text}) => {
           const pyodide = await loadPyodide();
-          for (const name of ['__init__.py', '_bridge.py', '_session.py', 'classifier.py', 'embedder.py', 'llm.py', 'lmlite.js', 'models.py', 'onnx_model.py', 'pipeline.py', 'tokenizer.py', 'tools.py', 'version.py', 'bridge/__init__.py', 'bridge/runtime.py']) {
+          for (const name of ['__init__.py', '_bridge.py', '_session.py', 'classifier.py', 'embedder.py', 'text_generator.py', 'lmlite.js', 'models.py', 'onnx_model.py', 'pipeline.py', 'tokenizer.py', 'tools.py', 'version.py', 'bridge/__init__.py', 'bridge/runtime.py']) {
             pyodide.FS.mkdirTree('/lib/lmlite/bridge');
             pyodide.FS.writeFile(`/lib/lmlite/${name}`, await (await fetch(`${server}/src/lmlite/${name}`)).text());
           }
@@ -91,9 +91,9 @@ def test_pyodide_encode_returns_plain_ints_synchronously(page, source_server):
           return await pyodide.runPythonAsync(`
 import json, sys, time
 sys.path.insert(0, '/lib')
-from lmlite import LLM
+from lmlite import TextGenerator
 
-tok = await LLM.tokenizer('lmlite/tiny-unigram', hosted_models_url=f'{server}/tests/fixtures/models/')
+tok = await TextGenerator.tokenizer('lmlite/tiny-unigram', hosted_models_url=f'{server}/tests/fixtures/models/')
 ids = tok.encode(text)
 # Browser timers are coarse; time a batch.
 start = time.perf_counter()

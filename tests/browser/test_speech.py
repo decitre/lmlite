@@ -83,9 +83,9 @@ def test_model_info_reports_the_speech_task(source_server, backend):
 # Runs in a Python kernel: one call, a batch with map(), and the objects they return.
 KERNEL_CODE = r"""
 import json
-from lmlite import LLM
+from lmlite import TextGenerator
 
-tts = await LLM.pipeline("text-to-speech", model="MODEL")
+tts = await TextGenerator.pipeline("text-to-speech", model="MODEL")
 speech = await tts("Hello from the browser")
 many = await tts.map(["One.", "Two."])
 try:
@@ -177,9 +177,9 @@ def test_speech_loads_from_a_hosted_snapshot_without_the_hub(source_server, host
 # Runs in a Python kernel: the speech pipeline from a hosted tree, found through its manifest.
 HOSTED_KERNEL_CODE = r"""
 import json
-from lmlite import LLM
+from lmlite import TextGenerator
 
-tts = await LLM.pipeline("text-to-speech", model="Xenova/mms-tts-eng", hosted_models_url="BASE")
+tts = await TextGenerator.pipeline("text-to-speech", model="Xenova/mms-tts-eng", hosted_models_url="BASE")
 speech = await tts("Hello from a hosted model")
 await tts.dispose()
 print("RESULT" + json.dumps({"rate": speech.sampling_rate, "duration": speech.duration}))

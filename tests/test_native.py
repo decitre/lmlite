@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from lmlite import LLM, Classifier, Embedder
+from lmlite import TextGenerator, Classifier, Embedder
 
 FIXTURES = Path(__file__).parent / "fixtures/models/lmlite"
 GPT2 = Path(__file__).parents[1] / "models/Xenova/gpt2"
@@ -41,7 +41,7 @@ async def test_tokenizer_matches_reference_ids():
     # The browser tokenizer test asserts Transformers.js produces these same ids.
     root = FIXTURES / "tiny-unigram"
     manifest = json.loads((root / "fixture.json").read_text(encoding="utf-8"))
-    tok = await LLM.tokenizer(
+    tok = await TextGenerator.tokenizer(
         tokenizer_json=str(root / "tokenizer.json"), tokenizer_config=str(root / "tokenizer_config.json")
     )
     assert tok.vocab_size == manifest["vocab_size"]
@@ -49,7 +49,7 @@ async def test_tokenizer_matches_reference_ids():
         assert tok.encode(case["text"]) == case["ids"], case["text"]
         assert tok.encode(case["text"], add_special_tokens=True) == case["ids_with_special_tokens"], case["text"]
     assert tok.decode(tok.encode(manifest["cases"][0]["text"])).strip() == manifest["cases"][0]["text"]
-    assert (await LLM.tokenizer(str(root))).encode("sushi") == tok.encode("sushi")
+    assert (await TextGenerator.tokenizer(str(root))).encode("sushi") == tok.encode("sushi")
 
 
 @needs_native
@@ -67,7 +67,7 @@ async def test_embed_is_pooled_normalized_and_uses_requested_weights(monkeypatch
     assert short != long
     assert events[-1]["status"] == "ready"
     with pytest.raises(NotImplementedError, match="native backend"):
-        await LLM(llm.js).chat([{"role": "user", "content": "hi"}])
+        await TextGenerator(llm.js).chat([{"role": "user", "content": "hi"}])
 
 
 @needs_native
@@ -104,7 +104,7 @@ async def test_classify_softmax_top_k_and_labels():
 @needs_native
 @pytest.mark.skipif(not (GPT2 / "onnx/model_int8.onnx").is_file(), reason="needs `pixi run hf Xenova/gpt2`")
 async def test_greedy_generation_is_deterministic():
-    llm = await LLM.create(
+    llm = await TextGenerator.create(
         backend="native", generator_model=str(GPT2), do_sample=False, max_new_tokens=8, return_full_text=False
     )
     assert llm.js.generator.dtype == "int8"  # no model_quantized.onnx locally: falls back like lmlite.js

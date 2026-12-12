@@ -14,7 +14,7 @@ Median latency per `embed()` on an Apple M-series laptop: Chromium with ONNX Run
 | paraphrase-multilingual-MiniLM-L12-v2 (fp16) | 9.8 ms | 280 ms | 2.1 ms | 29 ms | 10× |
 | all-mpnet-base-v2 (fp16) | 34.4 ms | 832 ms | 6.0 ms | 77 ms | 11× |
 
-Native is also scriptable (pytest, CI, notebooks, next to numpy or pandas), repeatable (sweeping thresholds over thousands of labelled pairs takes seconds) and the same API: `Embedder.create(...)`, `Classifier.create(...)` and `LLM.create(...)` with greedy `generate()` behave as in the browser, so tuning code moves to a notebook as is.
+Native is also scriptable (pytest, CI, notebooks, next to numpy or pandas), repeatable (sweeping thresholds over thousands of labelled pairs takes seconds) and the same API: `Embedder.create(...)`, `Classifier.create(...)` and `TextGenerator.create(...)` with greedy `generate()` behave as in the browser, so tuning code moves to a notebook as is.
 
 ## What transfers exactly, and what does not
 

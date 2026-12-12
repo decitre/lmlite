@@ -1,6 +1,6 @@
 # Run task pipelines
 
-`pipeline(task, model=...)` (also `LLM.pipeline(...)`) loads a Transformers.js task and returns an awaitable callable. It runs everything except text generation, embeddings and text classification, which keep `LLM.create()`, `Embedder` and `Classifier`. Supported tasks are in `lmlite.SUPPORTED_TASKS`:
+`pipeline(task, model=...)` (also `TextGenerator.pipeline(...)`) loads a Transformers.js task and returns an awaitable callable. It runs everything except text generation, embeddings and text classification, which keep `TextGenerator.create()`, `Embedder` and `Classifier`. Supported tasks are in `lmlite.SUPPORTED_TASKS`:
 
 - text and audio: `"zero-shot-classification"`, `"translation"`, `"automatic-speech-recognition"`, `"audio-classification"`, `"text-to-speech"` (or `"text-to-audio"`)
 - vision: `"image-classification"`, `"zero-shot-image-classification"`, `"image-feature-extraction"`, `"object-detection"`
@@ -40,7 +40,7 @@ await classifier.dispose()
 
 The models each task was tested with, their licences and the ones that do not work are in [MODELS.md](../MODELS.md#task-pipelines-for-pipelinetask-model).
 
-Loading options are those of `LLM.create()`: `backend`, `dtype`, `dtype_fallbacks`, `hosted_models_url`, `auto_detect_local` and `local_models_path`. Model names, hosted files, caching, progress and `export_models()` work the same way. Load failures name the task, model and backend.
+Loading options are those of `TextGenerator.create()`: `backend`, `dtype`, `dtype_fallbacks`, `hosted_models_url`, `auto_detect_local` and `local_models_path`. Model names, hosted files, caching, progress and `export_models()` work the same way. Load failures name the task, model and backend.
 
 Image tasks accept encoded bytes (JPEG, PNG, WebP, GIF, BMP), an HTTP(S) URL, a path in the JupyterLite file system, a `uint8` NumPy array `(H, W, 3)` or `(H, W, 4)`, a PIL image, or a list of these. Prefer encoded bytes: they cross the bridge as one buffer (a 250 px JPEG is about 15 KB, against 190 KB of RGB pixels). Bytes that are not an image raise a `ValueError`. NumPy arrays and PIL images need `pip install 'lmlite[images]'` (also a site-build extra); bytes and URLs need nothing. Image tasks are not available in the native backend. Detectors can return a lot, so call a pipeline once per image, or use `map()`.
 

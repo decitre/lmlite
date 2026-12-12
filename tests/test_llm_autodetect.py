@@ -15,7 +15,7 @@ class TestLLMAutoDetect:
 
     async def test_auto_detect_zip_cache_injection(self):
         """Test that zip files are injected into browser cache without filesystem extraction."""
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         mock_js_instance = MagicMock()
         mock_js_instance.init = AsyncMock()
@@ -37,7 +37,7 @@ class TestLLMAutoDetect:
             with patch("lmlite._bridge.ensure_runtime"):
                 sys.modules["js"] = mock_js_module
                 try:
-                    await LLM.create(local_models_path=tmpdir, generator_model="gpt2")
+                    await TextGenerator.create(local_models_path=tmpdir, generator_model="gpt2")
 
                     assert mock_js_module.lmLite.loadModelToCache.await_count == 3
                     files_arg = {}
@@ -63,7 +63,7 @@ class TestLLMAutoDetect:
 
     async def test_auto_detect_zip_read_progress(self, capsys):
         """Test read progress reaches completion and excludes unsafe archive paths."""
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         mock_js_instance = MagicMock()
         mock_js_instance.init = AsyncMock()
@@ -85,7 +85,7 @@ class TestLLMAutoDetect:
             with patch("lmlite._bridge.ensure_runtime"):
                 sys.modules["js"] = mock_js_module
                 try:
-                    await LLM.create(local_models_path=tmpdir, generator_model="gpt2")
+                    await TextGenerator.create(local_models_path=tmpdir, generator_model="gpt2")
 
                     progress = capsys.readouterr().err
                     assert "100%" in progress
@@ -103,7 +103,7 @@ class TestLLMAutoDetect:
 
     async def test_auto_detect_skips_injection_when_already_cached(self):
         """Test that zip injection is skipped when model is already in browser cache."""
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         mock_js_instance = MagicMock()
         mock_js_instance.init = AsyncMock()
@@ -123,7 +123,7 @@ class TestLLMAutoDetect:
             with patch("lmlite._bridge.ensure_runtime"):
                 sys.modules["js"] = mock_js_module
                 try:
-                    await LLM.create(local_models_path=tmpdir, generator_model="gpt2")
+                    await TextGenerator.create(local_models_path=tmpdir, generator_model="gpt2")
 
                     mock_js_module.lmLite.isModelCached.assert_awaited_once_with("gpt2")
                     mock_js_module.lmLite.loadModelToCache.assert_not_awaited()
@@ -133,7 +133,7 @@ class TestLLMAutoDetect:
 
     async def test_auto_detect_without_is_model_cached_symbol(self):
         """Test that zip injection still works when js.lmLite.isModelCached is unavailable."""
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         mock_js_instance = MagicMock()
         mock_js_instance.init = AsyncMock()
@@ -154,7 +154,7 @@ class TestLLMAutoDetect:
             with patch("lmlite._bridge.ensure_runtime"):
                 sys.modules["js"] = mock_js_module
                 try:
-                    await LLM.create(local_models_path=tmpdir, generator_model="gpt2")
+                    await TextGenerator.create(local_models_path=tmpdir, generator_model="gpt2")
 
                     mock_js_module.lmLite.loadModelToCache.assert_awaited_once()
                 finally:
@@ -163,7 +163,7 @@ class TestLLMAutoDetect:
 
     async def test_auto_detect_full_model_path(self):
         """Test that explicit model paths are passed through without Xenova prefixing."""
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         mock_js_instance = MagicMock()
         mock_js_instance.init = AsyncMock()
@@ -183,7 +183,7 @@ class TestLLMAutoDetect:
             with patch("lmlite._bridge.ensure_runtime"):
                 sys.modules["js"] = mock_js_module
                 try:
-                    await LLM.create(local_models_path=tmpdir, generator_model="acme/gpt2")
+                    await TextGenerator.create(local_models_path=tmpdir, generator_model="acme/gpt2")
 
                     mock_js_module.lmLite.isModelCached.assert_awaited_once_with("acme/gpt2")
                     mock_js_module.lmLite.loadModelToCache.assert_awaited_once()
@@ -195,7 +195,7 @@ class TestLLMAutoDetect:
 
     async def test_auto_detect_message_when_not_local_nor_cached(self, capsys):
         """Test user-facing message when model is absent locally and in browser cache."""
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         mock_js_instance = MagicMock()
         mock_js_instance.init = AsyncMock()
@@ -211,7 +211,7 @@ class TestLLMAutoDetect:
             with patch("lmlite._bridge.ensure_runtime"):
                 sys.modules["js"] = mock_js_module
                 try:
-                    await LLM.create(local_models_path=tmpdir, generator_model="gpt2")
+                    await TextGenerator.create(local_models_path=tmpdir, generator_model="gpt2")
                     out = capsys.readouterr().out
                     expected_message = (
                         f"No Xenova/gpt2 model found in {tmpdir}/ nor in browser cache, will download from 🤗"
@@ -223,7 +223,7 @@ class TestLLMAutoDetect:
 
     async def test_auto_detect_message_when_found_in_browser_cache(self, capsys):
         """Test user-facing message when model is already in browser cache."""
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         mock_js_instance = MagicMock()
         mock_js_instance.init = AsyncMock()
@@ -239,7 +239,7 @@ class TestLLMAutoDetect:
             with patch("lmlite._bridge.ensure_runtime"):
                 sys.modules["js"] = mock_js_module
                 try:
-                    await LLM.create(local_models_path=tmpdir, generator_model="gpt2")
+                    await TextGenerator.create(local_models_path=tmpdir, generator_model="gpt2")
                     out = capsys.readouterr().out
                     assert "Xenova/gpt2 model found in browser cache" in out
                 finally:
@@ -290,7 +290,7 @@ class TestLLMAutoDetect:
 
     async def test_auto_detect_requires_async_is_model_cached(self):
         """Test that isModelCached must be async when provided."""
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         mock_js_instance = MagicMock()
         mock_js_instance.init = AsyncMock()
@@ -308,7 +308,7 @@ class TestLLMAutoDetect:
                 sys.modules["js"] = mock_js_module
                 try:
                     try:
-                        await LLM.create(local_models_path=tmpdir, generator_model="gpt2")
+                        await TextGenerator.create(local_models_path=tmpdir, generator_model="gpt2")
                         raise AssertionError("Expected TypeError for non-async isModelCached")
                     except TypeError as exc:
                         assert "await" in str(exc).lower()
@@ -318,7 +318,7 @@ class TestLLMAutoDetect:
 
     async def test_auto_detect_with_js_proxy_like_object(self):
         """Test runtime symbol lookup for js-proxy-like objects (no __dict__)."""
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         mock_js_instance = MagicMock()
         mock_js_instance.init = AsyncMock()
@@ -341,7 +341,7 @@ class TestLLMAutoDetect:
             with patch("lmlite._bridge.ensure_runtime"):
                 sys.modules["js"] = types.SimpleNamespace(lmLite=js_proxy_like)
                 try:
-                    await LLM.create(local_models_path=tmpdir, generator_model="gpt2")
+                    await TextGenerator.create(local_models_path=tmpdir, generator_model="gpt2")
                     js_proxy_like.loadModelToCache.assert_awaited_once()
                 finally:
                     if "js" in sys.modules:

@@ -440,7 +440,7 @@ async def pipeline(task, model, **options):
     """Load a Transformers.js task and return a callable ``Pipeline``.
 
     ``pipeline()`` is the way to run everything except text generation, embeddings and text classification (see
-    ``LLM``, ``Embedder`` and ``Classifier``). The supported tasks are listed in ``SUPPORTED_TASKS``; the pipeline task
+    ``TextGenerator``, ``Embedder`` and ``Classifier``). The supported tasks are listed in ``SUPPORTED_TASKS``; the pipeline task
     table in the reference says what each one takes and returns.
 
     Args:
@@ -448,7 +448,7 @@ async def pipeline(task, model, **options):
             ``"automatic-speech-recognition"``, ``"object-detection"`` or ``"text-to-speech"``.
         model: A Hugging Face model ID such as ``"Xenova/detr-resnet-50"``, or a short name, which gets the default
             ``Xenova/`` namespace, or a model hosted with the site.
-        **options: Loading options, as for ``LLM.create()``: ``backend`` (``"wasm"``, the default, or ``"webgpu"``),
+        **options: Loading options, as for ``TextGenerator.create()``: ``backend`` (``"wasm"``, the default, or ``"webgpu"``),
             ``backend_fallback``, ``dtype``, ``dtype_fallbacks``, ``hosted_models_url``, ``auto_detect_local``, ``local_models_path``,
             ``progress_callback`` and ``quiet``. ``image_size`` is for tasks on images: the number of pixels that the
             shorter side of the image is resized to before inference, instead of the model's own (800 for
@@ -473,14 +473,14 @@ async def pipeline(task, model, **options):
     if task not in SUPPORTED_TASKS:
         raise ValueError(
             f"Unsupported task {task!r}. Supported pipeline tasks are: {', '.join(SUPPORTED_TASKS)}. "
-            "Use LLM for text generation, Embedder for embeddings and Classifier for text classification."
+            "Use TextGenerator for text generation, Embedder for embeddings and Classifier for text classification."
         )
     if not model:
         raise ValueError(f"Task {task!r} requires a model.")
     model_options = {"generator_model", "embedding_model", "classification_model", "task", "task_model"}
     conflicting = sorted(model_options & options.keys())
     if conflicting:
-        raise TypeError(f"pipeline() does not accept {', '.join(conflicting)}; use LLM.create() instead.")
+        raise TypeError(f"pipeline() does not accept {', '.join(conflicting)}; use TextGenerator.create() instead.")
     image_size = options.get("image_size")
     if image_size is not None and (isinstance(image_size, bool) or not isinstance(image_size, int) or image_size <= 0):
         raise ValueError(f"image_size must be a positive integer, got {image_size!r}")

@@ -13,16 +13,16 @@ def _check_alternatives(alternatives):
         raise ValueError(f"alternatives must be a nonnegative integer, got {alternatives!r}")
 
 
-class LLM(Session):
+class TextGenerator(Session):
     """A large language model for text generation, chat and streaming.
 
-    Load it with ``await LLM.create(generator_model=...)``. For embeddings use ``Embedder``, for classification
+    Load it with ``await TextGenerator.create(generator_model=...)``. For embeddings use ``Embedder``, for classification
     ``Classifier``, and for everything else ``pipeline()``.
 
     Example:
         .. code-block:: python
 
-            llm = await LLM.create(generator_model="HuggingFaceTB/SmolLM2-360M-Instruct", backend="wasm", dtype="fp16")
+            llm = await TextGenerator.create(generator_model="HuggingFaceTB/SmolLM2-360M-Instruct", backend="wasm", dtype="fp16")
             await llm.chat([{"role": "user", "content": "Explain embeddings in simple terms."}])
             async for chunk in llm.chat_stream([{"role": "user", "content": "Hello"}]):
                 print(chunk, end="")
@@ -197,12 +197,12 @@ class LLM(Session):
             quiet: Show no progress bar and no loading messages (default ``False``), for an app that has its own.
 
         Returns:
-            The loaded ``LLM``; call ``dispose()`` when you are done.
+            The loaded ``TextGenerator``; call ``dispose()`` when you are done.
         """
         legacy = [name for name in ("embedding_model", "classification_model") if overrides.get(name)]
         if legacy:
             raise TypeError(
-                f"LLM.create() no longer takes {', '.join(legacy)}: use Embedder.create() or Classifier.create()."
+                f"TextGenerator.create() no longer takes {', '.join(legacy)}: use Embedder.create() or Classifier.create()."
             )
         return await super().create(progress_callback, **overrides)
 

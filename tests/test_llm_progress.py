@@ -48,10 +48,10 @@ class TestLLMLoadingProgress:
 
     @pytest.mark.parametrize("return_full_text", [True, False])
     async def test_return_full_text_is_forwarded_to_js(self, loading, return_full_text):
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         _, instance, js, ffi = loading
-        await LLM.create(
+        await TextGenerator.create(
             generator_model="gpt2",
             return_full_text=return_full_text,
             auto_detect_local=False,
@@ -108,29 +108,29 @@ class TestLLMLoadingProgress:
         assert isinstance(classifier, Classifier)
 
     async def test_llm_create_refuses_an_embedding_or_classification_model(self, loading):
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         for name in ("embedding_model", "classification_model"):
             with pytest.raises(
                 TypeError, match=rf"no longer takes {name}.*Embedder\.create\(\) or Classifier\.create\(\)"
             ):
-                await LLM.create(**{name: "acme/model"}, auto_detect_local=False)
+                await TextGenerator.create(**{name: "acme/model"}, auto_detect_local=False)
 
     def test_llm_has_no_embedding_or_classification_methods(self):
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
-        assert not [name for name in ("embed", "classify", "similarity_search") if hasattr(LLM, name)]
+        assert not [name for name in ("embed", "classify", "similarity_search") if hasattr(TextGenerator, name)]
 
     @pytest.mark.parametrize("quiet", [False, True])
     async def test_quiet_loading_prints_nothing_and_shows_no_progress_bar(self, loading, tmp_path, capsys, quiet):
         from unittest.mock import patch
 
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         _, _, js, _ = loading
         js.lmLite.getHostedModelBase = AsyncMock(return_value="https://example.test/models/")
         with patch("lmlite._session._loading_progress", wraps=lmlite._bridge._loading_progress) as progress:
-            await LLM.create(
+            await TextGenerator.create(
                 generator_model="gpt2",
                 hosted_models_url="https://example.test/models/",
                 local_models_path=str(tmp_path),
@@ -143,13 +143,13 @@ class TestLLMLoadingProgress:
     async def test_hosted_model_bypasses_zip_and_hub_revision_lookup(self, loading, tmp_path, monkeypatch):
         import sys
 
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         _, instance, js, _ = loading
         monkeypatch.setattr(sys, "platform", "emscripten")
         js.lmLite.getHostedModelBase = AsyncMock(return_value="https://example.test/demo/models/")
         with patch("lmlite._session.model_zip_candidates") as candidates:
-            await LLM.create(generator_model="gpt2", local_models_path=str(tmp_path))
+            await TextGenerator.create(generator_model="gpt2", local_models_path=str(tmp_path))
 
         candidates.assert_not_called()
         js.lmLite.isModelCached.assert_not_awaited()
@@ -177,27 +177,27 @@ class TestLLMLoadingProgress:
         js.lmLite.isModelCached.assert_awaited_once_with("acme/embed@v1")
 
     async def test_hosted_manifest_error_is_not_silently_ignored(self, loading):
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         bar, instance, js, _ = loading
         js.lmLite.getHostedModelBase = AsyncMock(side_effect=RuntimeError("manifest request failed"))
         with pytest.raises(RuntimeError, match="manifest request failed"):
-            await LLM.create(generator_model="gpt2", hosted_models_url="https://example.test/models/")
+            await TextGenerator.create(generator_model="gpt2", hosted_models_url="https://example.test/models/")
 
         instance.init.assert_not_awaited()
         bar.__exit__.assert_called_once()
 
     async def test_explicit_hosted_url_requires_current_runtime(self, loading):
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         _, instance, _, _ = loading
         with pytest.raises(RuntimeError, match="JS runtime missing getHostedModelBase"):
-            await LLM.create(generator_model="gpt2", hosted_models_url="https://example.test/models/")
+            await TextGenerator.create(generator_model="gpt2", hosted_models_url="https://example.test/models/")
 
         instance.init.assert_not_awaited()
 
     async def test_download_updates_and_initialization_status(self, loading):
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         bar, instance, _, _ = loading
         snapshots = []
@@ -213,7 +213,7 @@ class TestLLMLoadingProgress:
             snapshots.append((bar.n, bar.total))
 
         instance.init.side_effect = init
-        await LLM.create(generator_model="acme/model", auto_detect_local=False)
+        await TextGenerator.create(generator_model="acme/model", auto_detect_local=False)
 
         assert snapshots == [(10, 100), (40, 100), (2, 20), (2, 20)]
         assert (bar.n, bar.total) == (1, 1)
@@ -223,13 +223,13 @@ class TestLLMLoadingProgress:
         bar.__exit__.assert_called_once()
 
     async def test_progress_and_proxy_closed_on_failure(self, loading):
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         bar, instance, _, _ = loading
         instance.init.side_effect = RuntimeError("WebGPU unavailable")
 
         with pytest.raises(RuntimeError, match="WebGPU unavailable"):
-            await LLM.create(generator_model="acme/model", auto_detect_local=False)
+            await TextGenerator.create(generator_model="acme/model", auto_detect_local=False)
 
         instance.init.call_args.args[0].destroy.assert_called_once()
         bar.__exit__.assert_called_once()
@@ -238,7 +238,7 @@ class TestLLMLoadingProgress:
     async def test_xeus_callback_reports_download_progress(self, loading, monkeypatch):
         import sys
 
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         bar, instance, _, _ = loading
         monkeypatch.setitem(sys.modules, "pyodide.ffi", None)
@@ -258,7 +258,7 @@ class TestLLMLoadingProgress:
             assert bar.bar_format == "{desc}"
 
         instance.init.side_effect = init
-        await LLM.create(generator_model="acme/model", auto_detect_local=False)
+        await TextGenerator.create(generator_model="acme/model", auto_detect_local=False)
 
         assert snapshots == [(50, 100)]
         pyjs.create_callable.assert_called_once()
@@ -270,7 +270,7 @@ class TestLLMLoadingProgress:
     async def test_xeus_callback_handle_closed_on_failure(self, loading, monkeypatch, failure_stage):
         import sys
 
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         bar, instance, js, _ = loading
         monkeypatch.setitem(sys.modules, "pyodide.ffi", None)
@@ -293,14 +293,14 @@ class TestLLMLoadingProgress:
             instance.init.side_effect = init
 
         with pytest.raises(RuntimeError, match="Loading failed"):
-            await LLM.create(generator_model="acme/model", auto_detect_local=False)
+            await TextGenerator.create(generator_model="acme/model", auto_detect_local=False)
 
         handle.delete.assert_called_once()
         bar.__exit__.assert_called_once()
         assert not any(call.args == ("Models ready",) for call in bar.set_description.call_args_list)
 
     async def test_download_retry_resets_progress(self, loading):
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         bar, instance, _, _ = loading
         snapshots = []
@@ -311,13 +311,13 @@ class TestLLMLoadingProgress:
             snapshots.append((bar.n, bar.total))
 
         instance.init.side_effect = init
-        await LLM.create(generator_model="acme/model", auto_detect_local=False)
+        await TextGenerator.create(generator_model="acme/model", auto_detect_local=False)
 
         assert snapshots == [(5, 100)]
         assert all(call.args[0] >= 0 for call in bar.update.call_args_list)
 
     async def test_download_sets_widget_total_and_handles_late_size(self, loading):
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         bar, instance, _, _ = loading
 
@@ -330,10 +330,10 @@ class TestLLMLoadingProgress:
             assert (bar.n, bar.total) == (100, 100)
 
         instance.init.side_effect = init
-        await LLM.create(generator_model="acme/model", auto_detect_local=False)
+        await TextGenerator.create(generator_model="acme/model", auto_detect_local=False)
 
     async def test_zip_reads_update_in_chunks(self, loading, tmp_path):
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         bar, _, js, _ = loading
         weights = b"x" * (1024 * 1024 + 7)
@@ -342,14 +342,14 @@ class TestLLMLoadingProgress:
             archive.writestr("Xenova/gpt2/../ignored", b"ignored")
             archive.writestr("Xenova/gpt2/onnx/", b"")
 
-        await LLM.create(generator_model="gpt2@main", local_models_path=str(tmp_path))
+        await TextGenerator.create(generator_model="gpt2@main", local_models_path=str(tmp_path))
 
         assert [call.args[0] for call in bar.update.call_args_list] == [1024 * 1024, 7, 1]
         bar.reset.assert_any_call(total=len(weights))
         js.lmLite.loadModelToCache.assert_awaited_once_with("gpt2@main", {"onnx/model.onnx": weights})
 
     async def test_zip_files_are_cached_before_reading_next_file(self, loading, tmp_path, monkeypatch):
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         bar, _, js, _ = loading
         zip_path = tmp_path / "model-Xenova-gpt2@main.zip"
@@ -374,7 +374,7 @@ class TestLLMLoadingProgress:
         monkeypatch.setattr(zipfile.ZipFile, "open", open_member)
         js.lmLite.loadModelToCache.side_effect = cache_file
 
-        await LLM.create(generator_model="gpt2@main", local_models_path=str(tmp_path))
+        await TextGenerator.create(generator_model="gpt2@main", local_models_path=str(tmp_path))
 
         assert events == [
             ("read", "Xenova/gpt2/config.json"),
@@ -384,7 +384,7 @@ class TestLLMLoadingProgress:
         ]
 
     async def test_opening_status_is_visible_before_archive_access(self, loading, tmp_path, monkeypatch):
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         bar, instance, _, _ = loading
         zip_path = tmp_path / "model-Xenova-gpt2@main.zip"
@@ -398,13 +398,13 @@ class TestLLMLoadingProgress:
         monkeypatch.setattr(zipfile, "ZipFile", open_archive)
 
         with pytest.raises(zipfile.BadZipFile, match="invalid archive"):
-            await LLM.create(generator_model="gpt2@main", local_models_path=str(tmp_path))
+            await TextGenerator.create(generator_model="gpt2@main", local_models_path=str(tmp_path))
 
         instance.init.assert_not_awaited()
         bar.__exit__.assert_called_once()
 
     async def test_status_preserves_download_bytes_and_hides_counter(self, loading):
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         bar, instance, _, _ = loading
 
@@ -416,12 +416,12 @@ class TestLLMLoadingProgress:
             assert bar.bar_format == "{desc}"
 
         instance.init.side_effect = init
-        await LLM.create(generator_model="acme/model", auto_detect_local=False)
+        await TextGenerator.create(generator_model="acme/model", auto_detect_local=False)
 
         assert (bar.n, bar.total) == (1, 1)
 
     async def test_cache_failure_stops_before_reading_next_file(self, loading, tmp_path):
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         bar, instance, js, _ = loading
         with zipfile.ZipFile(tmp_path / "model-Xenova-gpt2@main.zip", "w") as archive:
@@ -430,7 +430,7 @@ class TestLLMLoadingProgress:
         js.lmLite.loadModelToCache.side_effect = RuntimeError("cache quota exceeded")
 
         with pytest.raises(RuntimeError, match="cache quota exceeded"):
-            await LLM.create(generator_model="gpt2@main", local_models_path=str(tmp_path))
+            await TextGenerator.create(generator_model="gpt2@main", local_models_path=str(tmp_path))
 
         js.lmLite.loadModelToCache.assert_awaited_once()
         assert bar.n == 2
@@ -438,13 +438,13 @@ class TestLLMLoadingProgress:
         bar.__exit__.assert_called_once()
 
     async def test_empty_zip(self, loading, tmp_path):
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         bar, _, js, _ = loading
         with zipfile.ZipFile(tmp_path / "model-Xenova-gpt2@main.zip", "w") as archive:
             archive.writestr("Xenova/gpt2/", b"")
 
-        await LLM.create(generator_model="gpt2@main", local_models_path=str(tmp_path))
+        await TextGenerator.create(generator_model="gpt2@main", local_models_path=str(tmp_path))
 
         bar.reset.assert_any_call(total=0)
         bar.update.assert_called_once_with(1)
@@ -452,7 +452,7 @@ class TestLLMLoadingProgress:
 
     @pytest.mark.parametrize("cached", [False, True])
     async def test_no_zip_read_progress_without_injection(self, loading, tmp_path, cached):
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         bar, _, js, _ = loading
         js.lmLite.isModelCached.return_value = cached
@@ -460,14 +460,14 @@ class TestLLMLoadingProgress:
             with zipfile.ZipFile(tmp_path / "model-Xenova-gpt2@main.zip", "w") as archive:
                 archive.writestr("config.json", "{}")
 
-        await LLM.create(generator_model="gpt2@main", local_models_path=str(tmp_path))
+        await TextGenerator.create(generator_model="gpt2@main", local_models_path=str(tmp_path))
 
         bar.update.assert_called_once_with(1)
         js.lmLite.loadModelToCache.assert_not_awaited()
         assert not any(call.args[0].startswith("Reading") for call in bar.set_description.call_args_list)
 
     async def test_progress_callback_receives_loading_events(self, loading):
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         _, instance, js, _ = loading
 
@@ -478,7 +478,7 @@ class TestLLMLoadingProgress:
 
         instance.init.side_effect = init
         events = []
-        await LLM.create(generator_model="gpt2", auto_detect_local=False, progress_callback=events.append)
+        await TextGenerator.create(generator_model="gpt2", auto_detect_local=False, progress_callback=events.append)
 
         assert [event["status"] for event in events] == ["loading", "progress", "ready"]
         assert events[1] == {
@@ -491,13 +491,13 @@ class TestLLMLoadingProgress:
         assert "progress_callback" not in js.lmLite.createRuntime.call_args.args[0]
 
     async def test_progress_callback_receives_errors(self, loading):
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         _, instance, _, _ = loading
         instance.init.side_effect = RuntimeError("Failed to load text-generation model")
         events = []
         with pytest.raises(RuntimeError, match="Failed to load"):
-            await LLM.create(generator_model="gpt2", auto_detect_local=False, progress_callback=events.append)
+            await TextGenerator.create(generator_model="gpt2", auto_detect_local=False, progress_callback=events.append)
 
         assert events[-1]["status"] == "error"
         assert "Failed to load" in events[-1]["error"]

@@ -8,7 +8,7 @@ import pytest
 
 
 class TestLLMSimilaritySearch:
-    """Test LLM similarity search."""
+    """Test TextGenerator similarity search."""
 
     async def test_similarity_search(self):
         """Test similarity search with mocked JS function."""
@@ -153,8 +153,8 @@ class TestConversionFallbacks:
     """Test fallback dict conversion when pyodide/pyjs not available."""
 
     async def test_create_with_pyjs_fallback(self):
-        """Test LLM.create with pyjs module (xeus-python fallback)."""
-        from lmlite import LLM
+        """Test TextGenerator.create with pyjs module (xeus-python fallback)."""
+        from lmlite import TextGenerator
 
         mock_js_instance = MagicMock()
         mock_js_instance.init = AsyncMock()
@@ -178,7 +178,7 @@ class TestConversionFallbacks:
 
         try:
             with patch("lmlite._bridge.ensure_runtime"):
-                llm = await LLM.create(generator_model="gpt2")
+                llm = await TextGenerator.create(generator_model="gpt2")
                 assert llm is not None
                 mock_js_module.lmLite.createRuntime.assert_called_once()
                 mock_pyjs_module.to_js.assert_called()
@@ -193,17 +193,17 @@ class TestConversionFallbacks:
                 sys.modules["pyodide.ffi"] = pyodide_ffi_backup
 
     async def test_create_without_bridge_raises(self, monkeypatch):
-        """LLM.create names the missing runtime instead of passing a raw dict to JavaScript."""
+        """TextGenerator.create names the missing runtime instead of passing a raw dict to JavaScript."""
         import sys
 
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         monkeypatch.setitem(sys.modules, "pyodide.ffi", None)
         monkeypatch.setitem(sys.modules, "pyjs", None)
         monkeypatch.setitem(sys.modules, "js", MagicMock())
 
         with patch("lmlite._bridge.ensure_runtime"), pytest.raises(RuntimeError, match="pyodide.ffi or pyjs"):
-            await LLM.create(generator_model="gpt2", auto_detect_local=False)
+            await TextGenerator.create(generator_model="gpt2", auto_detect_local=False)
 
     async def test_similarity_search_with_pyjs_fallback(self):
         """Test similarity search with pyjs module fallback."""
@@ -254,11 +254,11 @@ class TestConversionFallbacks:
 
 
 class TestCreateWithPyodide:
-    """Test LLM creation with Pyodide conversion."""
+    """Test TextGenerator creation with Pyodide conversion."""
 
     async def test_create_with_pyodide_to_js(self):
-        """Test LLM.create with pyodide.ffi.to_js conversion."""
-        from lmlite import LLM
+        """Test TextGenerator.create with pyodide.ffi.to_js conversion."""
+        from lmlite import TextGenerator
 
         mock_js_instance = MagicMock()
         mock_js_instance.init = AsyncMock()
@@ -278,7 +278,7 @@ class TestCreateWithPyodide:
 
         try:
             with patch("lmlite._bridge.ensure_runtime"):
-                llm = await LLM.create(generator_model="gpt2")
+                llm = await TextGenerator.create(generator_model="gpt2")
                 assert llm is not None
                 mock_pyodide_ffi.to_js.assert_called_once()
         finally:

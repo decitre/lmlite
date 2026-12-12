@@ -144,7 +144,7 @@ def test_a_flaky_site_manifest_does_not_break_hosted_discovery(source_server):
 
 
 def test_an_unavailable_site_manifest_means_nothing_is_hosted(source_server):
-    """A manifest that stays 503 must not make LLM.pipeline() fail: the model then loads from the Hub."""
+    """A manifest that stays 503 must not make TextGenerator.pipeline() fail: the model then loads from the Hub."""
     result, calls, warnings = discover_hosted_base(source_server, [(503, "")])
 
     assert result is None and calls == [503, 503, 503]

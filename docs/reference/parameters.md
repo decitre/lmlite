@@ -1,11 +1,11 @@
-# `LLM`, `Embedder` and `Classifier`: parameters, models and backends
+# `TextGenerator`, `Embedder` and `Classifier`: parameters, models and backends
 
-## `LLM.create()`
+## `TextGenerator.create()`
 
-`LLM` is for large language models: generation, chat, streaming and token probabilities.
+`TextGenerator` is for large language models: generation, chat, streaming and token probabilities.
 
 ```python
-llm = await LLM.create(
+llm = await TextGenerator.create(
     generator_model="gpt2",           # or "distilgpt2", etc.
     backend="wasm",                   # "wasm" or "webgpu"
     backend_fallback=True,            # webgpu falls back to wasm when WebGPU is the problem (see below)
@@ -24,7 +24,7 @@ llm = await LLM.create(
 )
 ```
 
-`LLM.create()` no longer takes `embedding_model`, `classification_model` or their backend and dtype options (removed in 0.15) and raises a `TypeError`: use `Embedder.create()` and `Classifier.create()`.
+`TextGenerator.create()` no longer takes `embedding_model`, `classification_model` or their backend and dtype options (removed in 0.15) and raises a `TypeError`: use `Embedder.create()` and `Classifier.create()`.
 
 ## `Embedder.create()` and `Classifier.create()`
 
@@ -51,7 +51,7 @@ classifier = await Classifier.create(
 )
 ```
 
-Each class loads one model, so load only what you use: an `Embedder` next to an `LLM` is two `create()` calls, and each is disposed on its own.
+Each class loads one model, so load only what you use: an `Embedder` next to an `TextGenerator` is two `create()` calls, and each is disposed on its own.
 
 ## Model selection
 
@@ -67,11 +67,11 @@ The fastest generation dtype depends on the backend: `q4` on WebGPU, `fp16` (or 
 
 ### WebGPU fallback
 
-`backend_fallback=True` (the default) applies to `LLM`, `Embedder`, `Classifier`, `pipeline()` and `OnnxModel.load()`. With `backend="webgpu"`:
+`backend_fallback=True` (the default) applies to `TextGenerator`, `Embedder`, `Classifier`, `pipeline()` and `OnnxModel.load()`. With `backend="webgpu"`:
 
 - A browser with no WebGPU adapter loads on WASM with no attempt on WebGPU.
 - A load that fails for a reason specific to WebGPU is retried once on WASM, after the failed model is released: a lost device, a shader or buffer limit (Firefox's `Too many storage buffers` for `q4`), or `no available backend found [webgpu]`. This is decided by the wording of the error, so an unusual message is not retried and fails as before.
-- A `pipeline()` run that raises a WebGPU-specific error (an `OrtRun()` shader or pipeline failure, as on Firefox for macOS) is retried once on WASM: the pipeline is released, the same model loads on WASM, and later runs stay there. `backend` and `backend_fallback_reason` say so. A run that returns nothing without an error (seen on a Galaxy S20: no result, an empty list, or empty text) is retried the same way, so a truly empty photo or a silent recording costs one more run on WASM, and WASM's answer is the one you get. `LLM.generate()` and `chat()` do the same, but a streamed run (`stream`, `tokens`) is not retried, because it has already handed out tokens. `Embedder.embed()` (an empty vector counts as nothing) and `Classifier.classify()` do the same. `OnnxModel.run()` retries a WebGPU error the same way, on a WASM session of the same bytes (read again from the cache when the model came from a URL), and `model_info()` then reports `wasm`; it does not look for empty output, since a zero-size output can be right for a bare model.
+- A `pipeline()` run that raises a WebGPU-specific error (an `OrtRun()` shader or pipeline failure, as on Firefox for macOS) is retried once on WASM: the pipeline is released, the same model loads on WASM, and later runs stay there. `backend` and `backend_fallback_reason` say so. A run that returns nothing without an error (seen on a Galaxy S20: no result, an empty list, or empty text) is retried the same way, so a truly empty photo or a silent recording costs one more run on WASM, and WASM's answer is the one you get. `TextGenerator.generate()` and `chat()` do the same, but a streamed run (`stream`, `tokens`) is not retried, because it has already handed out tokens. `Embedder.embed()` (an empty vector counts as nothing) and `Classifier.classify()` do the same. `OnnxModel.run()` retries a WebGPU error the same way, on a WASM session of the same bytes (read again from the cache when the model came from a URL), and `model_info()` then reports `wasm`; it does not look for empty output, since a zero-size output can be right for a bare model.
 - A network error, running out of memory or a missing file is not retried: it would fail on WASM too, and a retry would hide a dropped download.
 - `backend="wasm"` and `backend="native"` never fall back.
 
@@ -99,14 +99,14 @@ If you hit ONNX runtime errors such as `Missing required scale ... DequantizeLin
 
 ```python
 # WebGPU for generation with fp32
-llm = await LLM.create(
+llm = await TextGenerator.create(
     generator_model="gpt2",
     backend="webgpu",
     dtype="fp32"
 )
 
 # WASM generation, and WebGPU embeddings in a second model
-llm = await LLM.create(generator_model="gpt2", backend="wasm")
+llm = await TextGenerator.create(generator_model="gpt2", backend="wasm")
 embedder = await Embedder.create("all-MiniLM-L6-v2", backend="webgpu")
 ```
 

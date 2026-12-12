@@ -21,58 +21,58 @@ class TestVersion:
 
 
 class TestLLMDefaults:
-    """Test LLM class defaults and configuration."""
+    """Test TextGenerator class defaults and configuration."""
 
     def test_defaults(self):
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
-        assert LLM.DEFAULTS["generator_model"] is None
-        assert LLM.DEFAULTS["embedding_model"] is None
-        assert LLM.DEFAULTS["classification_model"] is None
-        assert LLM.DEFAULTS["backend"] == "wasm"
-        assert LLM.DEFAULTS["embedding_backend"] is None
-        assert LLM.DEFAULTS["dtype"] is None
-        assert LLM.DEFAULTS["dtype_fallbacks"] is None
-        assert LLM.DEFAULTS["embedding_dtype"] is None
-        assert LLM.DEFAULTS["max_new_tokens"] == 50
-        assert LLM.DEFAULTS["return_full_text"] is True
-        assert LLM.DEFAULTS["temperature"] == 0.7
-        assert LLM.DEFAULTS["top_k"] == 50
-        assert LLM.DEFAULTS["do_sample"] is True
-        assert LLM.DEFAULTS["local_models_path"] == "/drive/models"
-        assert LLM.DEFAULTS["auto_detect_local"] is True
+        assert TextGenerator.DEFAULTS["generator_model"] is None
+        assert TextGenerator.DEFAULTS["embedding_model"] is None
+        assert TextGenerator.DEFAULTS["classification_model"] is None
+        assert TextGenerator.DEFAULTS["backend"] == "wasm"
+        assert TextGenerator.DEFAULTS["embedding_backend"] is None
+        assert TextGenerator.DEFAULTS["dtype"] is None
+        assert TextGenerator.DEFAULTS["dtype_fallbacks"] is None
+        assert TextGenerator.DEFAULTS["embedding_dtype"] is None
+        assert TextGenerator.DEFAULTS["max_new_tokens"] == 50
+        assert TextGenerator.DEFAULTS["return_full_text"] is True
+        assert TextGenerator.DEFAULTS["temperature"] == 0.7
+        assert TextGenerator.DEFAULTS["top_k"] == 50
+        assert TextGenerator.DEFAULTS["do_sample"] is True
+        assert TextGenerator.DEFAULTS["local_models_path"] == "/drive/models"
+        assert TextGenerator.DEFAULTS["auto_detect_local"] is True
 
 
 class TestLLMDispose:
     async def test_dispose_forwards_to_js(self):
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         instance = MagicMock()
         instance.dispose = AsyncMock()
-        llm = LLM(instance)
+        llm = TextGenerator(instance)
         await llm.dispose()
         instance.dispose.assert_awaited_once_with()
 
     async def test_dispose_propagates_cleanup_errors(self):
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         instance = MagicMock()
         instance.dispose = AsyncMock(side_effect=RuntimeError("session release failed"))
         with pytest.raises(RuntimeError, match="session release failed"):
-            await LLM(instance).dispose()
+            await TextGenerator(instance).dispose()
 
 
 class TestLLMGenerate:
-    """Test LLM text generation."""
+    """Test TextGenerator text generation."""
 
     async def test_generate(self):
         """Test generate method calls JS instance."""
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         mock_js_instance = MagicMock()
         mock_js_instance.generate = AsyncMock(return_value="Generated text")
 
-        llm = LLM(mock_js_instance)
+        llm = TextGenerator(mock_js_instance)
         result = await llm.generate("Test prompt")
 
         assert result == "Generated text"
@@ -80,7 +80,7 @@ class TestLLMGenerate:
 
 
 class TestLLMEmbed:
-    """Test LLM embedding generation."""
+    """Test TextGenerator embedding generation."""
 
     async def test_embed(self):
         """Test embed method calls JS instance and returns list."""
@@ -99,7 +99,7 @@ class TestLLMEmbed:
 
 
 class TestLLMClassify:
-    """Test LLM text classification."""
+    """Test TextGenerator text classification."""
 
     async def test_classify_default_top_k(self):
         from lmlite import Classifier
@@ -162,16 +162,16 @@ class TestLLMClassify:
 
 
 class TestLLMChat:
-    """Test LLM chat functionality."""
+    """Test TextGenerator chat functionality."""
 
     async def test_chat_single_message(self):
         """Test chat with single user message."""
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         mock_js_instance = MagicMock()
         mock_js_instance.chat = AsyncMock(return_value="Hi there!")
 
-        llm = LLM(mock_js_instance)
+        llm = TextGenerator(mock_js_instance)
         messages = [{"role": "user", "content": "Hello"}]
         result = await llm.chat(messages)
 
@@ -180,12 +180,12 @@ class TestLLMChat:
 
     async def test_chat_conversation_history(self):
         """Test chat with conversation history."""
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         mock_js_instance = MagicMock()
         mock_js_instance.chat = AsyncMock(return_value="I'm doing well!")
 
-        llm = LLM(mock_js_instance)
+        llm = TextGenerator(mock_js_instance)
         messages = [
             {"role": "user", "content": "Hello"},
             {"role": "assistant", "content": "Hi"},
@@ -198,12 +198,12 @@ class TestLLMChat:
 
     async def test_chat_custom_role(self):
         """Test chat with custom role (not user/assistant)."""
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         mock_js_instance = MagicMock()
         mock_js_instance.chat = AsyncMock(return_value="Response")
 
-        llm = LLM(mock_js_instance)
+        llm = TextGenerator(mock_js_instance)
         messages = [{"role": "custom", "content": "test"}]
         result = await llm.chat(messages)
 
@@ -212,7 +212,7 @@ class TestLLMChat:
     async def test_chat_pyodide_uses_json_bridge(self, monkeypatch):
         import sys
 
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         ffi = types.ModuleType("pyodide.ffi")
         ffi.to_js = MagicMock(side_effect=AssertionError("Chat must not require FFI conversion"))
@@ -224,7 +224,7 @@ class TestLLMChat:
         instance = MagicMock(chat=AsyncMock(return_value="Answer"))
         messages = [{"role": "user", "content": "Hello"}]
 
-        assert await LLM(instance).chat(messages) == "Answer"
+        assert await TextGenerator(instance).chat(messages) == "Answer"
         ffi.to_js.assert_not_called()
         instance.chat.assert_awaited_once_with(json.dumps(messages))
 
@@ -232,7 +232,7 @@ class TestLLMChat:
     async def test_chat_xeus_uses_json_with_or_without_pyodide_shim(self, monkeypatch, compatibility_module):
         import sys
 
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         ffi = types.ModuleType("pyodide.ffi")
 
@@ -247,18 +247,18 @@ class TestLLMChat:
         instance = MagicMock(chat=AsyncMock(return_value="Answer"))
         messages = [{"role": "user", "content": 'Bonjour \u00e9\n"quoted" <|im_start|>'}]
 
-        assert await LLM(instance).chat(messages) == "Answer"
+        assert await TextGenerator(instance).chat(messages) == "Answer"
         pyjs.to_js.assert_not_called()
         ffi.to_js.assert_not_called()
         instance.chat.assert_awaited_once_with(json.dumps(messages))
         assert json.loads(instance.chat.call_args.args[0]) == messages
 
     async def test_chat_propagates_errors(self):
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         instance = MagicMock(chat=AsyncMock(side_effect=RuntimeError("template error")))
         with pytest.raises(RuntimeError, match="template error"):
-            await LLM(instance).chat([{"role": "user", "content": "Hello"}])
+            await TextGenerator(instance).chat([{"role": "user", "content": "Hello"}])
 
 
 class TestLLMStreaming:
@@ -268,66 +268,66 @@ class TestLLMStreaming:
         return MagicMock(chatStream=AsyncMock(return_value=stream), generateStream=AsyncMock(return_value=stream))
 
     async def test_chat_stream_yields_chunks_until_end(self):
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         instance = self._instance(" Hel", "lo", "")
         messages = [{"role": "user", "content": "Hi"}]
-        stream = LLM(instance).chat_stream(messages)
+        stream = TextGenerator(instance).chat_stream(messages)
         instance.chatStream.assert_not_called()  # lazy until iterated
         assert [chunk async for chunk in stream] == [" Hel", "lo"]
         instance.chatStream.assert_awaited_once_with(json.dumps(messages))
         instance.cancel.assert_not_called()
 
     async def test_generate_stream(self):
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         instance = self._instance("a", "")
-        assert [chunk async for chunk in LLM(instance).generate_stream("p")] == ["a"]
+        assert [chunk async for chunk in TextGenerator(instance).generate_stream("p")] == ["a"]
         instance.generateStream.assert_awaited_once_with("p")
 
     async def test_closing_stream_early_cancels(self):
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         instance = self._instance("a", "b", "")
-        stream = LLM(instance).chat_stream([{"role": "user", "content": "Hi"}])
+        stream = TextGenerator(instance).chat_stream([{"role": "user", "content": "Hi"}])
         assert await anext(stream) == "a"
         await stream.aclose()
         instance.cancel.assert_called_once_with()
 
     async def test_stream_error_propagates(self):
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         instance = self._instance("a", RuntimeError("generation failed"))
         with pytest.raises(RuntimeError, match="generation failed"):
-            [chunk async for chunk in LLM(instance).chat_stream([{"role": "user", "content": "Hi"}])]
+            [chunk async for chunk in TextGenerator(instance).chat_stream([{"role": "user", "content": "Hi"}])]
 
     async def test_chat_tokens_parses_json_records(self):
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         record = {"text": " Hi", "prob": 0.6, "alternatives": [{"text": " Hello", "prob": 0.3}]}
         stream = MagicMock(read=AsyncMock(side_effect=[json.dumps(record), ""]))
         instance = MagicMock(chatTokens=AsyncMock(return_value=stream), generateTokens=AsyncMock(return_value=stream))
         messages = [{"role": "user", "content": "Hi"}]
-        assert [t async for t in LLM(instance).chat_tokens(messages, alternatives=2)] == [record]
+        assert [t async for t in TextGenerator(instance).chat_tokens(messages, alternatives=2)] == [record]
         instance.chatTokens.assert_awaited_once_with(json.dumps(messages), 2)
         stream.read.side_effect = [json.dumps(record), ""]
-        assert [t async for t in LLM(instance).generate_tokens("p")] == [record]
+        assert [t async for t in TextGenerator(instance).generate_tokens("p")] == [record]
         instance.generateTokens.assert_awaited_once_with("p", 1)
 
     @pytest.mark.parametrize("alternatives", [-1, 1.5, True, "2"])
     def test_tokens_reject_invalid_alternatives(self, alternatives):
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         with pytest.raises(ValueError, match="alternatives"):
-            LLM(MagicMock()).chat_tokens([], alternatives=alternatives)
+            TextGenerator(MagicMock()).chat_tokens([], alternatives=alternatives)
         with pytest.raises(ValueError, match="alternatives"):
-            LLM(MagicMock()).generate_tokens("p", alternatives=alternatives)
+            TextGenerator(MagicMock()).generate_tokens("p", alternatives=alternatives)
 
     async def test_cancel(self):
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         instance = MagicMock(cancel=AsyncMock(return_value=True))
-        assert await LLM(instance).cancel() is True
+        assert await TextGenerator(instance).cancel() is True
         instance.cancel.assert_awaited_once_with()
 
 
@@ -352,16 +352,16 @@ class TestTokenizer:
         [{}, {"model": "org/m", "tokenizer_json": "t.json"}, {"model": "org/m", "tokenizer_config": "c.json"}],
     )
     async def test_argument_rules_fail_before_loading(self, js, kwargs):
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         with pytest.raises(ValueError):
-            await LLM.tokenizer(**kwargs)
+            await TextGenerator.tokenizer(**kwargs)
         js.lmLite.loadTokenizer.assert_not_awaited()
 
     async def test_encode_is_sync_and_returns_plain_ints(self, js):
-        from lmlite import LLM, Tokenizer
+        from lmlite import TextGenerator, Tokenizer
 
-        tok = await LLM.tokenizer(tokenizer_json="files/models/org/m/tokenizer.json")
+        tok = await TextGenerator.tokenizer(tokenizer_json="files/models/org/m/tokenizer.json")
 
         js.lmLite.loadTokenizer.assert_awaited_once_with(None, "files/models/org/m/tokenizer.json", None, None)
         assert isinstance(tok, Tokenizer) and tok.vocab_size == 3
@@ -374,20 +374,20 @@ class TestTokenizer:
             tok.encode(b"abc")
 
     async def test_close_is_idempotent_and_blocks_use(self, js):
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
-        tok = await LLM.tokenizer("org/m")
+        tok = await TextGenerator.tokenizer("org/m")
         tok.close()
         tok.close()
         with pytest.raises(RuntimeError, match="closed"):
             tok.encode("a")
 
     async def test_bridge_without_sync_results_fails_at_load_time(self, js):
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         js.lmLite.loadTokenizer.return_value.encode = MagicMock(return_value=object())  # e.g. a Promise proxy
         with pytest.raises(RuntimeError, match="synchronously"):
-            await LLM.tokenizer("org/m")
+            await TextGenerator.tokenizer("org/m")
 
 
 class TestHostedBase:
@@ -404,25 +404,25 @@ class TestHostedBase:
         return js
 
     async def test_returns_base_after_initializing_bridge(self, js):
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
-        assert await LLM.hosted_base("org/m", hosted_models_url="https://example.test/models") == (
+        assert await TextGenerator.hosted_base("org/m", hosted_models_url="https://example.test/models") == (
             "https://example.test/models/"
         )
         js.ensure_runtime.assert_called_once()
         js.lmLite.getHostedModelBase.assert_awaited_once_with("org/m", "https://example.test/models")
 
     async def test_returns_none_when_not_hosted(self, js):
-        from lmlite import LLM
+        from lmlite import TextGenerator
 
         js.lmLite.getHostedModelBase.return_value = None
-        assert await LLM.hosted_base("org/m") is None
+        assert await TextGenerator.hosted_base("org/m") is None
         js.lmLite.getHostedModelBase.assert_awaited_once_with("org/m", None)
 
 
 class TestTopLevelFunctions:
     """``lmlite.pipeline`` and the other functions that are not about language models are the implementations;
-    the ``LLM`` class methods of the same names call them."""
+    the ``TextGenerator`` class methods of the same names call them."""
 
     @pytest.mark.parametrize("name", ["pipeline", "tokenizer", "model_info", "model_task", "hosted_base"])
     def test_signature_matches_the_class_method(self, name):
@@ -431,7 +431,7 @@ class TestTopLevelFunctions:
         import lmlite
 
         assert name in lmlite.__all__
-        assert inspect.signature(getattr(lmlite, name)) == inspect.signature(getattr(lmlite.LLM, name))
+        assert inspect.signature(getattr(lmlite, name)) == inspect.signature(getattr(lmlite.TextGenerator, name))
 
     @pytest.mark.parametrize(
         ("name", "args", "kwargs", "expected"),
@@ -449,22 +449,22 @@ class TestTopLevelFunctions:
         ],
     )
     async def test_the_class_methods_call_the_functions(self, monkeypatch, name, args, kwargs, expected):
-        import lmlite.llm
+        import lmlite.text_generator
 
         function = AsyncMock(return_value="result")
-        monkeypatch.setattr(lmlite.llm, name, function)
+        monkeypatch.setattr(lmlite.text_generator, name, function)
 
-        assert await getattr(lmlite.LLM, name)(*args, **kwargs) == "result"
+        assert await getattr(lmlite.TextGenerator, name)(*args, **kwargs) == "result"
         assert function.await_args == call(*expected[0], **expected[1])
 
 
 def test_backend_reports_the_backend_that_ran():
     import types
 
-    from lmlite import Embedder, LLM
+    from lmlite import Embedder, TextGenerator
 
-    assert LLM(types.SimpleNamespace(backend="wasm")).backend == "wasm"
-    assert LLM(types.SimpleNamespace()).backend == "native"
+    assert TextGenerator(types.SimpleNamespace(backend="wasm")).backend == "wasm"
+    assert TextGenerator(types.SimpleNamespace()).backend == "native"
     assert Embedder(types.SimpleNamespace(embeddingBackend="wasm")).backend == "wasm"
     assert Embedder(types.SimpleNamespace(embeddingBackend=None)).backend is None
     assert Embedder(types.SimpleNamespace()).backend == "native"
@@ -473,8 +473,22 @@ def test_backend_reports_the_backend_that_ran():
 def test_backend_fallback_reason():
     import types
 
-    from lmlite import LLM
+    from lmlite import TextGenerator
 
-    assert LLM(types.SimpleNamespace(fallbackReason="no WebGPU adapter")).backend_fallback_reason == "no WebGPU adapter"
-    assert LLM(types.SimpleNamespace(fallbackReason=None)).backend_fallback_reason is None
-    assert LLM(types.SimpleNamespace()).backend_fallback_reason is None
+    assert (
+        TextGenerator(types.SimpleNamespace(fallbackReason="no WebGPU adapter")).backend_fallback_reason
+        == "no WebGPU adapter"
+    )
+    assert TextGenerator(types.SimpleNamespace(fallbackReason=None)).backend_fallback_reason is None
+    assert TextGenerator(types.SimpleNamespace()).backend_fallback_reason is None
+
+
+def test_llm_is_a_deprecated_alias_of_text_generator():
+    import lmlite
+
+    with pytest.warns(DeprecationWarning, match="renamed TextGenerator"):
+        assert lmlite.LLM is lmlite.TextGenerator
+    with pytest.warns(DeprecationWarning):
+        from lmlite import LLM  # noqa: F401
+    with pytest.raises(AttributeError):
+        lmlite.NoSuchName  # noqa: B018

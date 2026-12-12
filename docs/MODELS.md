@@ -92,7 +92,7 @@ To host a bare model with a site, put it at `files/models/<namespace>/<model>/mo
 
 Transformers.js has no text-to-image task, so `pipeline()` has none either. [`ch20_text-to-image.ipynb`](https://github.com/decitre/lmlite/blob/main/notebooks/ch20_text-to-image.ipynb) runs SD-Turbo with `OnnxModel` on a hardware GPU. The model is licensed for non-commercial research only. The measurements, the licence and why this stays a recipe are in [Text to image: a recipe, not a pipeline task](explanation/text-to-image.md).
 
-## Text generation (for `LLM.create(generator_model=...)`)
+## Text generation (for `TextGenerator.create(generator_model=...)`)
 
 1. [`Xenova/gpt2`](https://huggingface.co/Xenova/gpt2): English text completion, not instruction-tuned (a question may be continued, not answered). Repetition and invented facts: a baseline for demos.
 2. [`Xenova/distilgpt2`](https://huggingface.co/Xenova/distilgpt2): a smaller GPT-2, for light continuation demos. Not for factual questions or structured extraction.
@@ -140,7 +140,7 @@ pixi run hf HuggingFaceTB/SmolLM2-360M-Instruct -- \
 ```
 
 ```python
-llm = await LLM.create(generator_model="HuggingFaceTB/SmolLM2-360M-Instruct", backend="webgpu", dtype="q4")
+llm = await TextGenerator.create(generator_model="HuggingFaceTB/SmolLM2-360M-Instruct", backend="webgpu", dtype="q4")
 ```
 
 The same shape works for the other generation models:

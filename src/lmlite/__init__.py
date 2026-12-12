@@ -3,13 +3,25 @@
 
 from .classifier import Classifier
 from .embedder import Embedder
-from .llm import LLM
 from .models import ModelInfo, cached_models, clear_cache, hosted_base, model_info, model_task
 from .onnx_model import OnnxModel
 from .pipeline import SUPPORTED_TASKS, Pipeline, Speech, pipeline
+from .text_generator import TextGenerator
 from .tokenizer import Tokenizer, tokenizer
 from .tools import AgentResult, EmbeddingRouter, Tool, ToolRunner, model_tool
 from .version import __version__
+
+
+def __getattr__(name):
+    """``LLM``, the name of ``TextGenerator`` before 0.19, still works for two minor releases (until 0.21)."""
+    if name == "LLM":
+        import warnings
+
+        warnings.warn(
+            "lmlite.LLM is renamed TextGenerator and will be removed in 0.21", DeprecationWarning, stacklevel=2
+        )
+        return TextGenerator
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 __all__ = [
@@ -17,12 +29,12 @@ __all__ = [
     "Classifier",
     "Embedder",
     "EmbeddingRouter",
-    "LLM",
     "ModelInfo",
     "OnnxModel",
     "Pipeline",
     "SUPPORTED_TASKS",
     "Speech",
+    "TextGenerator",
     "Tokenizer",
     "Tool",
     "ToolRunner",

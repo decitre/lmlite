@@ -18,7 +18,7 @@ from playwright.sync_api import sync_playwright
 
 pytest.importorskip("onnxruntime")
 
-from lmlite import LLM, Embedder  # noqa: E402
+from lmlite import TextGenerator, Embedder  # noqa: E402
 
 pytestmark = pytest.mark.browser
 
@@ -94,7 +94,7 @@ async def native_run(model_base, config, method, inputs):
             config["embedding_model"], backend="native", dtype=config["embedding_dtype"], local_models_path=path
         )
     else:
-        session = await LLM.create(backend="native", local_models_path=path, **config)
+        session = await TextGenerator.create(backend="native", local_models_path=path, **config)
     return [await getattr(session, method)(item) for item in inputs]
 
 

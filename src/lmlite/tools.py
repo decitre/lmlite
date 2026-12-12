@@ -202,7 +202,7 @@ class ToolRunner:
         """Set up a runner.
 
         Args:
-            model: Anything with ``await chat(messages)``, such as an ``LLM``. If it has ``cancel()``, a cancelled run
+            model: Anything with ``await chat(messages)``, such as an ``TextGenerator``. If it has ``cancel()``, a cancelled run
                 calls it to stop the generation.
             tools: The ``Tool`` objects the model may call, with distinct names.
             router: An ``EmbeddingRouter`` (or anything with ``await route(message)``) that chooses the first tool.
