@@ -198,7 +198,7 @@ describe('BrowserRuntime Constructor', () => {
     const llm = new BrowserRuntime(config);
 
     expect(llm.generatorModel).toBe('gpt2');
-    expect(llm.embeddingModel).toBeUndefined();
+    expect(llm.embedding.model).toBeUndefined();
     expect(llm.backend).toBe('wasm');
   });
 

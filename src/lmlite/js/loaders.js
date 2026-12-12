@@ -1,4 +1,4 @@
-import { PACKING_OFF, limitedHeap, loadWithBackendFallback } from './backend.js';
+import { loadWithBackendFallback } from './backend.js';
 import { loadFailure } from './errors.js';
 import { resolveModelId } from './ids.js';
 import { setImageSize } from './images.js';
@@ -41,46 +41,6 @@ async function initGenerator(rt, { pipeline, env, report, onProgress, sourceOpti
     rt._useBackend(backend, reason);
   } catch (error) {
     throw loadFailure({ stage, what: 'text-generation', model: rt.generatorModel, backend: rt.backend, error, env });
-  }
-}
-
-async function initEmbedder(rt, { pipeline, env, report, onProgress, sourceOptions }) {
-  try {
-    const embeddingModelId = resolveModelId(rt.embeddingModel).replace(/@main$/, '');
-    report(embeddingModelId, 'loading');
-    console.log(`Loading embedding model: ${embeddingModelId}`);
-    // Embedding device selection is independent of the generation/classification backend.
-    const embeddingOptions = {
-      ...sourceOptions(embeddingModelId),
-      progress_callback: onProgress(embeddingModelId),
-    };
-    // A pinned embedding dtype is exactly that dtype (an offline-precomputed vector set depends on it), independent
-    // of the generator's `dtype` / `dtype_fallbacks`, so it does not go through _loadPipelineWithDtypeFallback and
-    // never changes on a backend fallback. Without a pin Transformers.js chooses the dtype.
-    if (rt.embeddingDtype) {
-      console.log(`Pinning embedding dtype: ${rt.embeddingDtype}`);
-    }
-    const { value, backend, reason } = await loadWithBackendFallback({
-      device: rt.embeddingBackend,
-      enabled: rt.backendFallback,
-      what: embeddingModelId,
-      load: (device) => pipeline("feature-extraction", embeddingModelId, {
-        ...embeddingOptions,
-        ...(device === null ? {} : { device }),
-        ...(rt.embeddingDtype ? { dtype: rt.embeddingDtype } : {}),
-        ...(limitedHeap() ? { session_options: PACKING_OFF } : {}),
-      }),
-    });
-    rt.embedder = value;
-    if (reason) {
-      rt.embeddingBackend = backend;
-      rt.fallbackReason = reason;
-    }
-    console.log(`Embedding model loaded successfully: ${rt.embeddingModel}`);
-  } catch (error) {
-    throw new Error(
-      `Failed to load embedding model '${rt.embeddingModel}': ${error.message}`
-    );
   }
 }
 
@@ -146,4 +106,4 @@ async function initTask(rt, { pipeline, env, report, onProgress, sourceOptions }
   }
 }
 
-export { initClassifier, initEmbedder, initGenerator, initTask };
+export { initClassifier, initGenerator, initTask };
