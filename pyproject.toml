@@ -223,7 +223,7 @@ lmlite = { path = ".", editable = true, extras = ["native", "notebook"] }
 [tool.pixi.tasks]
 set-version = { cmd = "python scripts/set_version.py {{ version }}", args = ["version"] }
 hf = { cmd = "hf download {{ model }} --local-dir ./models/{{ model }}", args = ["model"] }
-tests = "pytest tests -vv --full-trace -m 'not browser' --ignore=tests/browser"
+tests = "pytest tests -m 'not browser' --ignore=tests/browser"
 all-tests = "pixi run --environment py311 tests; pixi run --environment py312 tests; pixi run --environment py313 tests"
 js-tests = "CI=1 npm run test:js"
 js-bundle = "npm run build:js"  # src/lmlite/js/ into the committed src/lmlite/lmlite.js
