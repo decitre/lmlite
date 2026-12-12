@@ -651,65 +651,6 @@
     return pathname.split("/").pop();
   }
 
-  // src/lmlite/js/images.js
-  async function toRawImage(value) {
-    const { RawImage } = await loadTransformers();
-    if (typeof value === "string") {
-      return await RawImage.read(value);
-    }
-    if (Array.isArray(value) && value[0] === "raw") {
-      const [, pixels, width, height, channels] = value;
-      return new RawImage(new Uint8ClampedArray(pixels), width, height, channels);
-    }
-    try {
-      return await RawImage.fromBlob(new Blob([value]));
-    } catch (error) {
-      throw new Error(`The image could not be decoded: ${String(error?.message ?? error)}`, { cause: error });
-    }
-  }
-  function adoptImages(value, RawImage) {
-    if (Array.isArray(value)) {
-      return value.map((item) => adoptImages(item, RawImage));
-    }
-    const isImage = value && typeof value === "object" && value.width && value.height && value.channels && value.data;
-    return isImage && !(value instanceof RawImage) ? new RawImage(value.data, value.width, value.height, value.channels) : value;
-  }
-  async function packImages(value, raw) {
-    const buffers = [];
-    const isImage = (item) => item && typeof item === "object" && item.width && item.height && item.channels && item.data;
-    const isTensor = (item) => item && typeof item === "object" && item.dims && item.ort_tensor;
-    const walk = async (item) => {
-      if (isImage(item)) {
-        const bytes = raw ? new Uint8Array(item.data.buffer.slice(item.data.byteOffset, item.data.byteOffset + item.data.byteLength)) : new Uint8Array(await (await item.toBlob("image/png")).arrayBuffer());
-        buffers.push(bytes);
-        return { $buffer: buffers.length - 1, width: item.width, height: item.height, channels: item.channels };
-      }
-      if (isTensor(item)) {
-        const data = Float32Array.from(item.data);
-        buffers.push(new Uint8Array(data.buffer));
-        return { $buffer: buffers.length - 1, dtype: "float32", shape: [...item.dims] };
-      }
-      if (Array.isArray(item)) {
-        return await Promise.all(item.map(walk));
-      }
-      if (item && typeof item === "object") {
-        return Object.fromEntries(await Promise.all(Object.entries(item).map(async ([key, entry]) => [key, await walk(entry)])));
-      }
-      return item;
-    };
-    const structure = await walk(value);
-    return [JSON.stringify(structure), ...buffers];
-  }
-  function setImageSize(taskPipeline, edge, task) {
-    const processor = taskPipeline.processor?.image_processor ?? taskPipeline.processor;
-    const size = processor?.size;
-    if (!size || size.shortest_edge === void 0) {
-      throw new Error(`image_size is not supported for ${task}: its image processor does not resize by the shorter side`);
-    }
-    const longest = size.longest_edge === void 0 ? {} : { longest_edge: Math.round(size.longest_edge * edge / size.shortest_edge) };
-    processor.size = { ...size, shortest_edge: edge, ...longest };
-  }
-
   // src/lmlite/js/onnx.js
   var ortModule = null;
   function loadOrt() {
@@ -1318,6 +1259,65 @@
     }
   };
 
+  // src/lmlite/js/images.js
+  async function toRawImage(value) {
+    const { RawImage } = await loadTransformers();
+    if (typeof value === "string") {
+      return await RawImage.read(value);
+    }
+    if (Array.isArray(value) && value[0] === "raw") {
+      const [, pixels, width, height, channels] = value;
+      return new RawImage(new Uint8ClampedArray(pixels), width, height, channels);
+    }
+    try {
+      return await RawImage.fromBlob(new Blob([value]));
+    } catch (error) {
+      throw new Error(`The image could not be decoded: ${String(error?.message ?? error)}`, { cause: error });
+    }
+  }
+  function adoptImages(value, RawImage) {
+    if (Array.isArray(value)) {
+      return value.map((item) => adoptImages(item, RawImage));
+    }
+    const isImage = value && typeof value === "object" && value.width && value.height && value.channels && value.data;
+    return isImage && !(value instanceof RawImage) ? new RawImage(value.data, value.width, value.height, value.channels) : value;
+  }
+  async function packImages(value, raw) {
+    const buffers = [];
+    const isImage = (item) => item && typeof item === "object" && item.width && item.height && item.channels && item.data;
+    const isTensor = (item) => item && typeof item === "object" && item.dims && item.ort_tensor;
+    const walk = async (item) => {
+      if (isImage(item)) {
+        const bytes = raw ? new Uint8Array(item.data.buffer.slice(item.data.byteOffset, item.data.byteOffset + item.data.byteLength)) : new Uint8Array(await (await item.toBlob("image/png")).arrayBuffer());
+        buffers.push(bytes);
+        return { $buffer: buffers.length - 1, width: item.width, height: item.height, channels: item.channels };
+      }
+      if (isTensor(item)) {
+        const data = Float32Array.from(item.data);
+        buffers.push(new Uint8Array(data.buffer));
+        return { $buffer: buffers.length - 1, dtype: "float32", shape: [...item.dims] };
+      }
+      if (Array.isArray(item)) {
+        return await Promise.all(item.map(walk));
+      }
+      if (item && typeof item === "object") {
+        return Object.fromEntries(await Promise.all(Object.entries(item).map(async ([key, entry]) => [key, await walk(entry)])));
+      }
+      return item;
+    };
+    const structure = await walk(value);
+    return [JSON.stringify(structure), ...buffers];
+  }
+  function setImageSize(taskPipeline, edge, task) {
+    const processor = taskPipeline.processor?.image_processor ?? taskPipeline.processor;
+    const size = processor?.size;
+    if (!size || size.shortest_edge === void 0) {
+      throw new Error(`image_size is not supported for ${task}: its image processor does not resize by the shorter side`);
+    }
+    const longest = size.longest_edge === void 0 ? {} : { longest_edge: Math.round(size.longest_edge * edge / size.shortest_edge) };
+    processor.size = { ...size, shortest_edge: edge, ...longest };
+  }
+
   // src/lmlite/js/tokens.js
   function tokenDistribution(logits, n) {
     let max = -Infinity;
@@ -1465,6 +1465,162 @@
     }
   }
 
+  // src/lmlite/js/task.js
+  var Task = class {
+    constructor(rt) {
+      this.rt = rt;
+      this.batchRun = null;
+    }
+    async run(inputs, options = {}) {
+      if (!this.rt.taskPipeline) {
+        throw new Error(this.rt.task ? `${this.rt.task} pipeline not initialized` : "No pipeline task configured");
+      }
+      if (typeof options === "string") {
+        options = JSON.parse(options);
+      }
+      options = options ?? {};
+      if (AUDIO_INPUT_TASKS.includes(this.rt.task) && typeof inputs === "string" && typeof AudioContext === "undefined") {
+        inputs = await fetchWavSamples(inputs);
+      } else if (AUDIO_INPUT_TASKS.includes(this.rt.task) && typeof inputs !== "string" && !(inputs instanceof Float32Array)) {
+        inputs = Float32Array.from(inputs);
+      }
+      if (IMAGE_TASKS.includes(this.rt.task)) {
+        const isBatch = Array.isArray(inputs) && inputs[0] !== "raw";
+        inputs = isBatch ? await Promise.all(inputs.map(toRawImage)) : await toRawImage(inputs);
+      }
+      if (IMAGE_OUTPUT_TASKS.includes(this.rt.task)) {
+        const raw = options.as_array === true;
+        delete options.as_array;
+        return await packImages(await this.call(inputs, options), raw);
+      }
+      if (SPEECH_TASKS.includes(this.rt.task)) {
+        const { audio, sampling_rate } = await this.call(inputs, options);
+        return [sampling_rate, new Uint8Array(audio.buffer.slice(audio.byteOffset, audio.byteOffset + audio.byteLength))];
+      }
+      if (this.rt.task === "zero-shot-classification" || this.rt.task === "zero-shot-image-classification") {
+        const labels = options.candidate_labels;
+        delete options.candidate_labels;
+        if (labels === void 0 || labels === null) {
+          throw new TypeError(`${this.rt.task} requires candidate_labels.`);
+        }
+        return await this.call(inputs, labels, options);
+      }
+      if (this.rt.task === "image-feature-extraction") {
+        let features = (await this.call(inputs, options)).tolist();
+        if (Array.isArray(features[0]?.[0])) {
+          features = features.map((tokens) => tokens[0]);
+        }
+        return Array.isArray(inputs) ? features : features[0];
+      }
+      const output = await this.call(inputs, options);
+      if (this.rt.task === "translation" && !Array.isArray(inputs) && Array.isArray(output) && output.length === 1) {
+        return output[0];
+      }
+      return output;
+    }
+    // Runs `inputs` in batches of `batchSize` inputs per task call, calling onProgress(done, total) after each batch.
+    // With continueOnError, a failing batch is retried input by input and the failures are returned as
+    // [index, message] pairs, with null in place of their results; otherwise the first error is thrown.
+    // cancel() stops it after the current batch. Returns {results, errors, cancelled}, where results covers the
+    // inputs run so far.
+    async runAll(inputs, batchSize = 8, options = {}, onProgress = null, continueOnError = false) {
+      if (this.batchRun) {
+        throw new Error("Another map() is running on this instance; await it or call cancel() first.");
+      }
+      if (typeof options === "string") {
+        options = JSON.parse(options);
+      }
+      const run = this.batchRun = { cancelled: false };
+      run.done = new Promise((resolve) => {
+        run.finish = resolve;
+      });
+      const total = inputs.length;
+      const oneAtATime = AUDIO_INPUT_TASKS.includes(this.rt.task) || SPEECH_TASKS.includes(this.rt.task) || IMAGE_OUTPUT_TASKS.includes(this.rt.task);
+      const size = oneAtATime ? 1 : Math.max(1, batchSize);
+      const callBatch = async (items) => {
+        const taskOptions = { ...options };
+        const output = oneAtATime ? [await this.run(items[0], taskOptions)] : await this.run(items, taskOptions);
+        if (!Array.isArray(output) || output.length !== items.length) {
+          throw new Error(`${this.rt.task} returned ${Array.isArray(output) ? output.length : "no list of"} results for ${items.length} inputs`);
+        }
+        return output;
+      };
+      const results = [];
+      const errors = [];
+      try {
+        for (let start = 0; start < total && !run.cancelled; start += size) {
+          const items = inputs.slice(start, start + size);
+          try {
+            results.push(...await callBatch(items));
+          } catch (error) {
+            if (!continueOnError) {
+              throw error;
+            }
+            for (const [offset, item] of items.entries()) {
+              try {
+                results.push(...await callBatch([item]));
+              } catch (itemError) {
+                results.push(null);
+                errors.push([start + offset, String(itemError?.message ?? itemError)]);
+              }
+            }
+          }
+          onProgress?.(results.length, total);
+        }
+        return { results, errors, cancelled: run.cancelled };
+      } finally {
+        this.batchRun = null;
+        run.finish();
+      }
+    }
+    async call(...args) {
+      let output;
+      try {
+        output = await this.rt.taskPipeline(...args);
+      } catch (error) {
+        if (this.rt.backend === "webgpu" && isWebGPUFailure(error)) {
+          refreshTransformers();
+          if (this.rt.backendFallback) {
+            return await this._retryOnWasm(String(error?.message ?? error), args);
+          }
+        }
+        throw new Error(`${this.rt.task} failed: ${String(error?.message ?? error)}`, { cause: error });
+      }
+      if (this.rt.backend === "webgpu" && this.rt.backendFallback && isEmptyResult(output)) {
+        return await this._retryOnWasm("WebGPU returned an empty result", args);
+      }
+      return output;
+    }
+    // A WebGPU run that raised or returned nothing: free the pipeline, load the same model on WASM (from the fresh
+    // Transformers.js the caller asked for after an error), run once more. Later runs of this runtime stay on WASM.
+    async _retryOnWasm(reason, args) {
+      console.warn(`WebGPU failed running ${this.rt.task}, using WASM: ${reason}`);
+      try {
+        await this.rt._release("taskPipeline");
+      } catch {
+      }
+      try {
+        const { pipeline, RawImage } = await loadTransformers();
+        args = args.map((arg) => adoptImages(arg, RawImage));
+        const modelId = resolveModelId(this.rt.taskModel).replace(/@main$/, "");
+        this.rt.taskPipeline = await this.rt._loadPipelineWithDtypeFallback(pipeline, this.rt.task, modelId, {
+          device: "wasm",
+          ...this.rt.hostedModels.includes(modelId) ? { local_files_only: true } : {}
+        });
+        if (this.rt.imageSize !== null) {
+          setImageSize(this.rt.taskPipeline, this.rt.imageSize, this.rt.task);
+        }
+        this.rt._useBackend("wasm", reason);
+        return await this.rt.taskPipeline(...args);
+      } catch (retryError) {
+        throw new Error(
+          `${this.rt.task} failed: ${String(retryError?.message ?? retryError)} (WebGPU had failed first: ${reason})`,
+          { cause: retryError }
+        );
+      }
+    }
+  };
+
   // src/lmlite/js/tokenizer.js
   async function fetchTokenizerFile(url, optional = false) {
     const response = await fetch(url);
@@ -1543,6 +1699,7 @@
       this.embedding = new Embedding(this, config);
       this.classification = new Classification(this, config);
       this.taskPipeline = null;
+      this.tasks = new Task(this);
     }
     // The embedding pipeline and its backend are read and set by name (Python reads `embeddingBackend`).
     get embedder() {
@@ -1743,7 +1900,7 @@
     // running runTasks() after the current batch (it returns the results so far).
     async cancel() {
       const generation = this._generation;
-      const batches = this._batchRun;
+      const batches = this.tasks.batchRun;
       if (!generation && !batches) {
         return false;
       }
@@ -1853,153 +2010,17 @@
     classify(text, top_k = null) {
       return this.classification.run(text, top_k);
     }
-    async runTask(inputs, options = {}) {
-      if (!this.taskPipeline) {
-        throw new Error(this.task ? `${this.task} pipeline not initialized` : "No pipeline task configured");
-      }
-      if (typeof options === "string") {
-        options = JSON.parse(options);
-      }
-      options = options ?? {};
-      if (AUDIO_INPUT_TASKS.includes(this.task) && typeof inputs === "string" && typeof AudioContext === "undefined") {
-        inputs = await fetchWavSamples(inputs);
-      } else if (AUDIO_INPUT_TASKS.includes(this.task) && typeof inputs !== "string" && !(inputs instanceof Float32Array)) {
-        inputs = Float32Array.from(inputs);
-      }
-      if (IMAGE_TASKS.includes(this.task)) {
-        const isBatch = Array.isArray(inputs) && inputs[0] !== "raw";
-        inputs = isBatch ? await Promise.all(inputs.map(toRawImage)) : await toRawImage(inputs);
-      }
-      if (IMAGE_OUTPUT_TASKS.includes(this.task)) {
-        const raw = options.as_array === true;
-        delete options.as_array;
-        return await packImages(await this._callTask(inputs, options), raw);
-      }
-      if (SPEECH_TASKS.includes(this.task)) {
-        const { audio, sampling_rate } = await this._callTask(inputs, options);
-        return [sampling_rate, new Uint8Array(audio.buffer.slice(audio.byteOffset, audio.byteOffset + audio.byteLength))];
-      }
-      if (this.task === "zero-shot-classification" || this.task === "zero-shot-image-classification") {
-        const labels = options.candidate_labels;
-        delete options.candidate_labels;
-        if (labels === void 0 || labels === null) {
-          throw new TypeError(`${this.task} requires candidate_labels.`);
-        }
-        return await this._callTask(inputs, labels, options);
-      }
-      if (this.task === "image-feature-extraction") {
-        let features = (await this._callTask(inputs, options)).tolist();
-        if (Array.isArray(features[0]?.[0])) {
-          features = features.map((tokens) => tokens[0]);
-        }
-        return Array.isArray(inputs) ? features : features[0];
-      }
-      const output = await this._callTask(inputs, options);
-      if (this.task === "translation" && !Array.isArray(inputs) && Array.isArray(output) && output.length === 1) {
-        return output[0];
-      }
-      return output;
+    runTask(inputs, options) {
+      return this.tasks.run(inputs, options);
     }
-    // Runs `inputs` in batches of `batchSize` inputs per task call, calling onProgress(done, total) after each batch.
-    // With continueOnError, a failing batch is retried input by input and the failures are returned as
-    // [index, message] pairs, with null in place of their results; otherwise the first error is thrown.
-    // cancel() stops it after the current batch. Returns {results, errors, cancelled}, where results covers the
-    // inputs run so far.
-    async runTasks(inputs, batchSize = 8, options = {}, onProgress = null, continueOnError = false) {
-      if (this._batchRun) {
-        throw new Error("Another map() is running on this instance; await it or call cancel() first.");
-      }
-      if (typeof options === "string") {
-        options = JSON.parse(options);
-      }
-      const run = this._batchRun = { cancelled: false };
-      run.done = new Promise((resolve) => {
-        run.finish = resolve;
-      });
-      const total = inputs.length;
-      const oneAtATime = AUDIO_INPUT_TASKS.includes(this.task) || SPEECH_TASKS.includes(this.task) || IMAGE_OUTPUT_TASKS.includes(this.task);
-      const size = oneAtATime ? 1 : Math.max(1, batchSize);
-      const callBatch = async (items) => {
-        const taskOptions = { ...options };
-        const output = oneAtATime ? [await this.runTask(items[0], taskOptions)] : await this.runTask(items, taskOptions);
-        if (!Array.isArray(output) || output.length !== items.length) {
-          throw new Error(`${this.task} returned ${Array.isArray(output) ? output.length : "no list of"} results for ${items.length} inputs`);
-        }
-        return output;
-      };
-      const results = [];
-      const errors = [];
-      try {
-        for (let start = 0; start < total && !run.cancelled; start += size) {
-          const items = inputs.slice(start, start + size);
-          try {
-            results.push(...await callBatch(items));
-          } catch (error) {
-            if (!continueOnError) {
-              throw error;
-            }
-            for (const [offset, item] of items.entries()) {
-              try {
-                results.push(...await callBatch([item]));
-              } catch (itemError) {
-                results.push(null);
-                errors.push([start + offset, String(itemError?.message ?? itemError)]);
-              }
-            }
-          }
-          onProgress?.(results.length, total);
-        }
-        return { results, errors, cancelled: run.cancelled };
-      } finally {
-        this._batchRun = null;
-        run.finish();
-      }
+    runTasks(...args) {
+      return this.tasks.runAll(...args);
     }
-    async _callTask(...args) {
-      let output;
-      try {
-        output = await this.taskPipeline(...args);
-      } catch (error) {
-        if (this.backend === "webgpu" && isWebGPUFailure(error)) {
-          refreshTransformers();
-          if (this.backendFallback) {
-            return await this._retryTaskOnWasm(String(error?.message ?? error), args);
-          }
-        }
-        throw new Error(`${this.task} failed: ${String(error?.message ?? error)}`, { cause: error });
-      }
-      if (this.backend === "webgpu" && this.backendFallback && isEmptyResult(output)) {
-        return await this._retryTaskOnWasm("WebGPU returned an empty result", args);
-      }
-      return output;
+    _callTask(...args) {
+      return this.tasks.call(...args);
     }
-    // A WebGPU run that raised or returned nothing: free the pipeline, load the same model on WASM (from the fresh
-    // Transformers.js the caller asked for after an error), run once more. Later runs of this runtime stay on WASM.
-    async _retryTaskOnWasm(reason, args) {
-      console.warn(`WebGPU failed running ${this.task}, using WASM: ${reason}`);
-      try {
-        await this._release("taskPipeline");
-      } catch {
-      }
-      try {
-        const { pipeline, RawImage } = await loadTransformers();
-        args = args.map((arg) => adoptImages(arg, RawImage));
-        const modelId = resolveModelId(this.taskModel).replace(/@main$/, "");
-        this.taskPipeline = await this._loadPipelineWithDtypeFallback(pipeline, this.task, modelId, {
-          device: "wasm",
-          ...this.hostedModels.includes(modelId) ? { local_files_only: true } : {}
-        });
-        if (this.imageSize !== null) {
-          setImageSize(this.taskPipeline, this.imageSize, this.task);
-        }
-        this._useBackend("wasm", reason);
-        return await this.taskPipeline(...args);
-      } catch (retryError) {
-        throw new Error(
-          `${this.task} failed: ${String(retryError?.message ?? retryError)} (WebGPU had failed first: ${reason})`,
-          { cause: retryError }
-        );
-      }
+    get _batchRun() {
+      return this.tasks.batchRun;
     }
   };
   function createRuntime(config) {
