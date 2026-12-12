@@ -54,7 +54,7 @@ def notebook_code(stand_in=""):
     again = f"first_titles = {{title for title, _ in photos}}\n{picking}"
     code = "\n\n".join(source + (f"\n\n{again}" if source is picking else "") for source in sources)
     # Seeded, so the photos are the same between runs.
-    return f"{stand_in}\nimport random\nrandom.seed(0)\nfrom lmlite import LLM\n{code}\n{SUMMARY}"
+    return f"{stand_in}\nimport random\nrandom.seed(0)\nfrom lmlite import pipeline\n{code}\n{SUMMARY}"
 
 
 def check(result):
