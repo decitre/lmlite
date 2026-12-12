@@ -1,18 +1,18 @@
 // lmLite JS runtime
 
 import { AudioRecorder, encodeWav, fetchWavSamples, mixChannels } from './audio.js';
-import { PACKING_OFF, isWebGPUFailure, limitedHeap, loadWithBackendFallback } from './backend.js';
+import { PACKING_OFF, isWebGPUFailure, limitedHeap } from './backend.js';
 import { clearModelCache, getCachedModels, isModelCached, loadModelToCache } from './cache.js';
-import { loadFailure } from './errors.js';
 import { getHostedModelBase, hostedModelBases, routeHostedModels } from './hosted.js';
 import { getModelInfo, getModelLatestRevision, getModelTask } from './hub.js';
 import { resolveModelId } from './ids.js';
 import { adoptImages, packImages, setImageSize, toRawImage } from './images.js';
 import { loadOnnxModel } from './onnx.js';
 import { cosineSimilarity, cosineSimilarityBatch } from './similarity.js';
-import { AUDIO_INPUT_TASKS, IMAGE_OUTPUT_TASKS, IMAGE_TASKS, SPEECH_TASKS, SUPPORTED_TASKS, taskDtypes, unsupportedTaskError } from './tasks.js';
+import { AUDIO_INPUT_TASKS, IMAGE_OUTPUT_TASKS, IMAGE_TASKS, SPEECH_TASKS, SUPPORTED_TASKS, unsupportedTaskError } from './tasks.js';
 import { loadPipelineWithDtypeFallback } from './dtypes.js';
 import { exportModelFiles, exportViaPython } from './export.js';
+import { initClassifier, initEmbedder, initGenerator, initTask } from './loaders.js';
 import { loadTokenizer } from './tokenizer.js';
 import { tokenRecorder, yieldBeforeEachStep } from './tokens.js';
 import { loadTransformers, refreshTransformers } from './vendor.js';
@@ -115,144 +115,21 @@ class BrowserRuntime {
       ? { local_files_only: true }
       : {};
 
+    const load = { pipeline, env, report, onProgress, sourceOptions };
     if (this.generatorModel) {
-      let stage = 'load';
-      try {
-        const generatorModelId = resolveModelId(this.generatorModel).replace(/@main$/, '');
-        report(generatorModelId, 'loading');
-        console.log(`Loading text-generation model: ${generatorModelId}`);
-        const { backend, reason } = await loadWithBackendFallback({
-          device: this.backend,
-          enabled: this.backendFallback,
-          what: generatorModelId,
-          load: async (device) => {
-            stage = 'load';
-            this.generator = await this._loadPipelineWithDtypeFallback(
-              pipeline,
-              "text-generation",
-              generatorModelId,
-              {
-                device,
-                ...sourceOptions(generatorModelId),
-                progress_callback: onProgress(generatorModelId)
-              }
-            );
-            yieldBeforeEachStep(this.generator.model);
-            console.log(`Model loaded successfully: ${this.generatorModel}`);
-            console.log(`Warming up model...`);
-            report(generatorModelId, 'warming up');
-            stage = 'warm up';
-            await this.generator("test", { max_new_tokens: 1 });
-            console.log(`Model warm-up complete`);
-          },
-          cleanup: () => this._release('generator'),  // the WebGPU buffers go before the second load
-        });
-        this._useBackend(backend, reason);
-      } catch (error) {
-        throw loadFailure({ stage, what: 'text-generation', model: this.generatorModel, backend: this.backend, error, env });
-      }
+      await initGenerator(this, load);
     }
 
     if (this.embeddingModel) {
-      try {
-        const embeddingModelId = resolveModelId(this.embeddingModel).replace(/@main$/, '');
-        report(embeddingModelId, 'loading');
-        console.log(`Loading embedding model: ${embeddingModelId}`);
-        // Embedding device selection is independent of the generation/classification backend.
-        const embeddingOptions = {
-          ...sourceOptions(embeddingModelId),
-          progress_callback: onProgress(embeddingModelId),
-        };
-        // A pinned embedding dtype is exactly that dtype (an offline-precomputed vector set depends on it), independent
-        // of the generator's `dtype` / `dtype_fallbacks`, so it does not go through _loadPipelineWithDtypeFallback and
-        // never changes on a backend fallback. Without a pin Transformers.js chooses the dtype.
-        if (this.embeddingDtype) {
-          console.log(`Pinning embedding dtype: ${this.embeddingDtype}`);
-        }
-        const { value, backend, reason } = await loadWithBackendFallback({
-          device: this.embeddingBackend,
-          enabled: this.backendFallback,
-          what: embeddingModelId,
-          load: (device) => pipeline("feature-extraction", embeddingModelId, {
-            ...embeddingOptions,
-            ...(device === null ? {} : { device }),
-            ...(this.embeddingDtype ? { dtype: this.embeddingDtype } : {}),
-            ...(limitedHeap() ? { session_options: PACKING_OFF } : {}),
-          }),
-        });
-        this.embedder = value;
-        if (reason) {
-          this.embeddingBackend = backend;
-          this.fallbackReason = reason;
-        }
-        console.log(`Embedding model loaded successfully: ${this.embeddingModel}`);
-      } catch (error) {
-        throw new Error(
-          `Failed to load embedding model '${this.embeddingModel}': ${error.message}`
-        );
-      }
+      await initEmbedder(this, load);
     }
 
     if (this.classificationModel) {
-      try {
-        const classificationModelId = resolveModelId(this.classificationModel).replace(/@main$/, '');
-        report(classificationModelId, 'loading');
-        console.log(`Loading classification model: ${classificationModelId}`);
-        const { value, backend, reason } = await loadWithBackendFallback({
-          device: this.backend,
-          enabled: this.backendFallback,
-          what: classificationModelId,
-          load: (device) => this._loadPipelineWithDtypeFallback(
-            pipeline,
-            "text-classification",
-            classificationModelId,
-            {
-              device,
-              ...sourceOptions(classificationModelId),
-              progress_callback: onProgress(classificationModelId)
-            }
-          ),
-        });
-        this.classifier = value;
-        this._useBackend(backend, reason);
-        console.log(`Classification model loaded successfully: ${this.classificationModel}`);
-      } catch (error) {
-        throw new Error(
-          `Failed to load classification model '${this.classificationModel}': ${error.message}`
-        );
-      }
+      await initClassifier(this, load);
     }
 
     if (this.task) {
-      try {
-        const taskModelId = resolveModelId(this.taskModel).replace(/@main$/, '');
-        report(taskModelId, 'loading');
-        console.log(`Loading ${this.task} model: ${taskModelId}`);
-        const { value, backend, reason } = await loadWithBackendFallback({
-          device: this.backend,
-          enabled: this.backendFallback,
-          what: taskModelId,
-          load: (device) => this._loadPipelineWithDtypeFallback(
-            pipeline,
-            this.task,
-            taskModelId,
-            {
-              device,
-              ...sourceOptions(taskModelId),
-              progress_callback: onProgress(taskModelId)
-            },
-            taskDtypes(device)
-          ),
-        });
-        this.taskPipeline = value;
-        if (this.imageSize !== null) {
-          setImageSize(this.taskPipeline, this.imageSize, this.task);
-        }
-        this._useBackend(backend, reason);
-        console.log(`${this.task} model loaded successfully: ${this.taskModel}`);
-      } catch (error) {
-        throw loadFailure({ stage: 'load', what: this.task, model: this.taskModel, backend: this.backend, error, env });
-      }
+      await initTask(this, load);
     }
     report('', 'ready');
   }
