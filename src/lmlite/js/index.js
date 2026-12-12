@@ -1,7 +1,7 @@
 // lmLite JS runtime
 
 import { AudioRecorder, encodeWav, fetchWavSamples, mixChannels } from './audio.js';
-import { isWebGPUFailure } from './backend.js';
+import { isEmptyResult, isWebGPUFailure } from './backend.js';
 import { clearModelCache, getCachedModels, isModelCached, loadModelToCache } from './cache.js';
 import { getHostedModelBase, hostedModelBases, routeHostedModels } from './hosted.js';
 import { getModelInfo, getModelLatestRevision, getModelTask } from './hub.js';
@@ -12,8 +12,9 @@ import { cosineSimilarity, cosineSimilarityBatch } from './similarity.js';
 import { AUDIO_INPUT_TASKS, IMAGE_OUTPUT_TASKS, IMAGE_TASKS, SPEECH_TASKS, SUPPORTED_TASKS, unsupportedTaskError } from './tasks.js';
 import { loadPipelineWithDtypeFallback } from './dtypes.js';
 import { exportModelFiles, exportViaPython } from './export.js';
+import { Classification } from './classification.js';
 import { Embedding } from './embedding.js';
-import { initClassifier, initGenerator, initTask } from './loaders.js';
+import { initGenerator, initTask } from './loaders.js';
 import { loadTokenizer } from './tokenizer.js';
 import { tokenRecorder, yieldBeforeEachStep } from './tokens.js';
 import { loadTransformers, refreshTransformers } from './vendor.js';
@@ -21,7 +22,6 @@ import { loadTransformers, refreshTransformers } from './vendor.js';
 class BrowserRuntime {
   constructor(config) {
     this.generatorModel = config.generator_model;
-    this.classificationModel = config.classification_model ?? null;
     this.task = config.task ?? null;
     this.taskModel = config.task_model ?? null;
     this.backend = (config.backend ?? 'wasm').toLowerCase();
@@ -40,13 +40,15 @@ class BrowserRuntime {
 
     this.generator = null;
     this.embedding = new Embedding(this, config);
-    this.classifier = null;
+    this.classification = new Classification(this, config);
     this.taskPipeline = null;
   }
 
   // The embedding pipeline and its backend are read and set by name (Python reads `embeddingBackend`).
   get embedder() { return this.embedding.pipeline; }
   set embedder(pipeline) { this.embedding.pipeline = pipeline; }
+  get classifier() { return this.classification.pipeline; }
+  set classifier(pipeline) { this.classification.pipeline = pipeline; }
   get embeddingBackend() { return this.embedding.backend; }
   set embeddingBackend(backend) { this.embedding.backend = backend; }
 
@@ -123,8 +125,8 @@ class BrowserRuntime {
       await this.embedding.load(load);
     }
 
-    if (this.classificationModel) {
-      await initClassifier(this, load);
+    if (this.classification.model) {
+      await this.classification.load(load);
     }
 
     if (this.task) {
@@ -373,56 +375,12 @@ class BrowserRuntime {
     }).join('') + 'Assistant:';
   }
 
-  // The same for a classifier, which loads on the runtime's backend.
-  async _retryClassifierOnWasm(reason, call) {
-    console.warn(`WebGPU failed classifying, using WASM: ${reason}`);
-    try {
-      await this._release('classifier');
-    } catch {
-      // The failed classifier is gone either way; a release error must not hide the retry.
-    }
-    try {
-      const { pipeline } = await loadTransformers();
-      const modelId = resolveModelId(this.classificationModel).replace(/@main$/, '');
-      this.classifier = await this._loadPipelineWithDtypeFallback(pipeline, 'text-classification', modelId, {
-        device: 'wasm',
-        ...(this.hostedModels.includes(modelId) ? { local_files_only: true } : {}),
-      });
-      this._useBackend('wasm', reason);
-      return await call();
-    } catch (retryError) {
-      retryError.message = `${retryError.message} (WebGPU had failed first: ${reason})`;
-      throw retryError;
-    }
-  }
-
   embed(text) {
     return this.embedding.run(text);
   }
 
-  async classify(text, top_k = null) {
-    if (!this.classifier) {
-      throw new Error("No classification model configured");
-    }
-
-    const call = () => (top_k === null || top_k === undefined) ? this.classifier(text) : this.classifier(text, { top_k });
-    let output;
-    try {
-      output = await call();
-    } catch (error) {
-      if (this.backend !== 'webgpu' || !isWebGPUFailure(error)) {
-        throw error;
-      }
-      refreshTransformers();
-      if (!this.backendFallback) {
-        throw error;
-      }
-      return await this._retryClassifierOnWasm(String(error?.message ?? error), call);
-    }
-    if (this.backend === 'webgpu' && this.backendFallback && isEmptyResult(output)) {
-      return await this._retryClassifierOnWasm('WebGPU returned an empty result', call);
-    }
-    return output;
+  classify(text, top_k = null) {
+    return this.classification.run(text, top_k);
   }
 
   async runTask(inputs, options = {}) {
@@ -587,19 +545,6 @@ class BrowserRuntime {
         { cause: retryError });
     }
   }
-}
-
-// No result, an empty list, or empty text: what a task returns when nothing ran. Other results (tensors, audio,
-// images, labels) are never called empty.
-function isEmptyResult(output) {
-  if (output == null) {
-    return true;
-  }
-  if (Array.isArray(output)) {
-    return output.every(isEmptyResult);
-  }
-  const text = output.text ?? output.translation_text ?? output.generated_text ?? output.summary_text;
-  return typeof text === 'string' && !text.trim();
 }
 
 // --- Bare ONNX models ---

@@ -44,36 +44,6 @@ async function initGenerator(rt, { pipeline, env, report, onProgress, sourceOpti
   }
 }
 
-async function initClassifier(rt, { pipeline, env, report, onProgress, sourceOptions }) {
-  try {
-    const classificationModelId = resolveModelId(rt.classificationModel).replace(/@main$/, '');
-    report(classificationModelId, 'loading');
-    console.log(`Loading classification model: ${classificationModelId}`);
-    const { value, backend, reason } = await loadWithBackendFallback({
-      device: rt.backend,
-      enabled: rt.backendFallback,
-      what: classificationModelId,
-      load: (device) => rt._loadPipelineWithDtypeFallback(
-        pipeline,
-        "text-classification",
-        classificationModelId,
-        {
-          device,
-          ...sourceOptions(classificationModelId),
-          progress_callback: onProgress(classificationModelId)
-        }
-      ),
-    });
-    rt.classifier = value;
-    rt._useBackend(backend, reason);
-    console.log(`Classification model loaded successfully: ${rt.classificationModel}`);
-  } catch (error) {
-    throw new Error(
-      `Failed to load classification model '${rt.classificationModel}': ${error.message}`
-    );
-  }
-}
-
 async function initTask(rt, { pipeline, env, report, onProgress, sourceOptions }) {
   try {
     const taskModelId = resolveModelId(rt.taskModel).replace(/@main$/, '');
@@ -106,4 +76,4 @@ async function initTask(rt, { pipeline, env, report, onProgress, sourceOptions }
   }
 }
 
-export { initClassifier, initGenerator, initTask };
+export { initGenerator, initTask };

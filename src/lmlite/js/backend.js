@@ -70,4 +70,17 @@ async function loadWithBackendFallback({ device, enabled, what, load, cleanup = 
   }
 }
 
-export { PACKING_OFF, limitedHeap, isWebGPUFailure, loadWithBackendFallback };
+// No result, an empty list, or empty text: what a task returns when nothing ran. Other results (tensors, audio,
+// images, labels) are never called empty.
+function isEmptyResult(output) {
+  if (output == null) {
+    return true;
+  }
+  if (Array.isArray(output)) {
+    return output.every(isEmptyResult);
+  }
+  const text = output.text ?? output.translation_text ?? output.generated_text ?? output.summary_text;
+  return typeof text === 'string' && !text.trim();
+}
+
+export { isEmptyResult, PACKING_OFF, limitedHeap, isWebGPUFailure, loadWithBackendFallback };

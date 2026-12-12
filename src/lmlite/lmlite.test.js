@@ -208,7 +208,7 @@ describe('BrowserRuntime Constructor', () => {
     };
     const llm = new BrowserRuntime(config);
 
-    expect(llm.classificationModel).toBe('distilbert-base-uncased-finetuned-sst-2-english');
+    expect(llm.classification.model).toBe('distilbert-base-uncased-finetuned-sst-2-english');
     expect(llm.generatorModel).toBeUndefined();
   });
 

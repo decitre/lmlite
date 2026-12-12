@@ -326,6 +326,16 @@
       }
     }
   }
+  function isEmptyResult(output) {
+    if (output == null) {
+      return true;
+    }
+    if (Array.isArray(output)) {
+      return output.every(isEmptyResult);
+    }
+    const text = output.text ?? output.translation_text ?? output.generated_text ?? output.summary_text;
+    return typeof text === "string" && !text.trim();
+  }
 
   // src/lmlite/js/tasks.js
   var IMAGE_OUTPUT_TASKS = ["background-removal", "depth-estimation", "image-segmentation", "image-to-image"];
@@ -1132,6 +1142,88 @@
     };
   }
 
+  // src/lmlite/js/classification.js
+  var Classification = class {
+    constructor(rt, config) {
+      this.rt = rt;
+      this.model = config.classification_model ?? null;
+      this.pipeline = null;
+    }
+    async load({ pipeline, env, report, onProgress, sourceOptions }) {
+      try {
+        const classificationModelId = resolveModelId(this.model).replace(/@main$/, "");
+        report(classificationModelId, "loading");
+        console.log(`Loading classification model: ${classificationModelId}`);
+        const { value, backend, reason } = await loadWithBackendFallback({
+          device: this.rt.backend,
+          enabled: this.rt.backendFallback,
+          what: classificationModelId,
+          load: (device) => this.rt._loadPipelineWithDtypeFallback(
+            pipeline,
+            "text-classification",
+            classificationModelId,
+            {
+              device,
+              ...sourceOptions(classificationModelId),
+              progress_callback: onProgress(classificationModelId)
+            }
+          )
+        });
+        this.pipeline = value;
+        this.rt._useBackend(backend, reason);
+        console.log(`Classification model loaded successfully: ${this.model}`);
+      } catch (error) {
+        throw new Error(
+          `Failed to load classification model '${this.model}': ${error.message}`
+        );
+      }
+    }
+    async run(text, top_k = null) {
+      if (!this.pipeline) {
+        throw new Error("No classification model configured");
+      }
+      const call = () => top_k === null || top_k === void 0 ? this.pipeline(text) : this.pipeline(text, { top_k });
+      let output;
+      try {
+        output = await call();
+      } catch (error) {
+        if (this.rt.backend !== "webgpu" || !isWebGPUFailure(error)) {
+          throw error;
+        }
+        refreshTransformers();
+        if (!this.rt.backendFallback) {
+          throw error;
+        }
+        return await this._retryOnWasm(String(error?.message ?? error), call);
+      }
+      if (this.rt.backend === "webgpu" && this.rt.backendFallback && isEmptyResult(output)) {
+        return await this._retryOnWasm("WebGPU returned an empty result", call);
+      }
+      return output;
+    }
+    // The same for a classifier, which loads on the runtime's backend.
+    async _retryOnWasm(reason, call) {
+      console.warn(`WebGPU failed classifying, using WASM: ${reason}`);
+      try {
+        await this.rt._release("classifier");
+      } catch {
+      }
+      try {
+        const { pipeline } = await loadTransformers();
+        const modelId = resolveModelId(this.model).replace(/@main$/, "");
+        this.pipeline = await this.rt._loadPipelineWithDtypeFallback(pipeline, "text-classification", modelId, {
+          device: "wasm",
+          ...this.rt.hostedModels.includes(modelId) ? { local_files_only: true } : {}
+        });
+        this.rt._useBackend("wasm", reason);
+        return await call();
+      } catch (retryError) {
+        retryError.message = `${retryError.message} (WebGPU had failed first: ${reason})`;
+        throw retryError;
+      }
+    }
+  };
+
   // src/lmlite/js/embedding.js
   var Embedding = class {
     constructor(rt, config) {
@@ -1341,35 +1433,6 @@
       throw loadFailure({ stage, what: "text-generation", model: rt.generatorModel, backend: rt.backend, error, env });
     }
   }
-  async function initClassifier(rt, { pipeline, env, report, onProgress, sourceOptions }) {
-    try {
-      const classificationModelId = resolveModelId(rt.classificationModel).replace(/@main$/, "");
-      report(classificationModelId, "loading");
-      console.log(`Loading classification model: ${classificationModelId}`);
-      const { value, backend, reason } = await loadWithBackendFallback({
-        device: rt.backend,
-        enabled: rt.backendFallback,
-        what: classificationModelId,
-        load: (device) => rt._loadPipelineWithDtypeFallback(
-          pipeline,
-          "text-classification",
-          classificationModelId,
-          {
-            device,
-            ...sourceOptions(classificationModelId),
-            progress_callback: onProgress(classificationModelId)
-          }
-        )
-      });
-      rt.classifier = value;
-      rt._useBackend(backend, reason);
-      console.log(`Classification model loaded successfully: ${rt.classificationModel}`);
-    } catch (error) {
-      throw new Error(
-        `Failed to load classification model '${rt.classificationModel}': ${error.message}`
-      );
-    }
-  }
   async function initTask(rt, { pipeline, env, report, onProgress, sourceOptions }) {
     try {
       const taskModelId = resolveModelId(rt.taskModel).replace(/@main$/, "");
@@ -1461,7 +1524,6 @@
   var BrowserRuntime = class {
     constructor(config) {
       this.generatorModel = config.generator_model;
-      this.classificationModel = config.classification_model ?? null;
       this.task = config.task ?? null;
       this.taskModel = config.task_model ?? null;
       this.backend = (config.backend ?? "wasm").toLowerCase();
@@ -1479,7 +1541,7 @@
       this.hostedModels = config.hosted_models ?? [];
       this.generator = null;
       this.embedding = new Embedding(this, config);
-      this.classifier = null;
+      this.classification = new Classification(this, config);
       this.taskPipeline = null;
     }
     // The embedding pipeline and its backend are read and set by name (Python reads `embeddingBackend`).
@@ -1488,6 +1550,12 @@
     }
     set embedder(pipeline) {
       this.embedding.pipeline = pipeline;
+    }
+    get classifier() {
+      return this.classification.pipeline;
+    }
+    set classifier(pipeline) {
+      this.classification.pipeline = pipeline;
     }
     get embeddingBackend() {
       return this.embedding.backend;
@@ -1556,8 +1624,8 @@
       if (this.embedding.model) {
         await this.embedding.load(load);
       }
-      if (this.classificationModel) {
-        await initClassifier(this, load);
+      if (this.classification.model) {
+        await this.classification.load(load);
       }
       if (this.task) {
         await initTask(this, load);
@@ -1779,52 +1847,11 @@
 `;
       }).join("") + "Assistant:";
     }
-    // The same for a classifier, which loads on the runtime's backend.
-    async _retryClassifierOnWasm(reason, call) {
-      console.warn(`WebGPU failed classifying, using WASM: ${reason}`);
-      try {
-        await this._release("classifier");
-      } catch {
-      }
-      try {
-        const { pipeline } = await loadTransformers();
-        const modelId = resolveModelId(this.classificationModel).replace(/@main$/, "");
-        this.classifier = await this._loadPipelineWithDtypeFallback(pipeline, "text-classification", modelId, {
-          device: "wasm",
-          ...this.hostedModels.includes(modelId) ? { local_files_only: true } : {}
-        });
-        this._useBackend("wasm", reason);
-        return await call();
-      } catch (retryError) {
-        retryError.message = `${retryError.message} (WebGPU had failed first: ${reason})`;
-        throw retryError;
-      }
-    }
     embed(text) {
       return this.embedding.run(text);
     }
-    async classify(text, top_k = null) {
-      if (!this.classifier) {
-        throw new Error("No classification model configured");
-      }
-      const call = () => top_k === null || top_k === void 0 ? this.classifier(text) : this.classifier(text, { top_k });
-      let output;
-      try {
-        output = await call();
-      } catch (error) {
-        if (this.backend !== "webgpu" || !isWebGPUFailure(error)) {
-          throw error;
-        }
-        refreshTransformers();
-        if (!this.backendFallback) {
-          throw error;
-        }
-        return await this._retryClassifierOnWasm(String(error?.message ?? error), call);
-      }
-      if (this.backend === "webgpu" && this.backendFallback && isEmptyResult(output)) {
-        return await this._retryClassifierOnWasm("WebGPU returned an empty result", call);
-      }
-      return output;
+    classify(text, top_k = null) {
+      return this.classification.run(text, top_k);
     }
     async runTask(inputs, options = {}) {
       if (!this.taskPipeline) {
@@ -1975,16 +2002,6 @@
       }
     }
   };
-  function isEmptyResult(output) {
-    if (output == null) {
-      return true;
-    }
-    if (Array.isArray(output)) {
-      return output.every(isEmptyResult);
-    }
-    const text = output.text ?? output.translation_text ?? output.generated_text ?? output.summary_text;
-    return typeof text === "string" && !text.trim();
-  }
   function createRuntime(config) {
     return new BrowserRuntime(config);
   }
