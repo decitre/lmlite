@@ -1,7 +1,7 @@
 # Copyright 2026 Emmanuel Decitre
 # SPDX-License-Identifier: Apache-2.0
 
-"""Fail when a module in src/lmlite/ has more than 400 source lines (non-blank, non-comment): issue #97.
+"""Fail when a module in src/lmlite/ or a Python test in tests/ has more than 400 source lines (non-blank, non-comment): issue #97.
 
 The generated bundle `lmlite.js` is skipped. `CEILINGS` lists the modules still over the limit, each with the count it
 may not exceed: a split lowers it, and the entry goes when the module is under 400.
@@ -11,9 +11,14 @@ import sys
 from pathlib import Path
 
 LIMIT = 400
-SRC = Path(__file__).resolve().parents[1] / "src/lmlite"
-GENERATED = {"lmlite.js"}
-CEILINGS = {}
+ROOT = Path(__file__).resolve().parents[1]
+GENERATED = {"src/lmlite/lmlite.js"}
+CEILINGS = {  # paths from the repository root; each entry goes when its file is split
+    "tests/test_llm.py": 1854,
+    "tests/test_notebooks.py": 655,
+    "tests/browser/test_camera.py": 412,
+    "tests/browser/test_audio.py": 410,
+}
 
 
 def sloc(path):
@@ -38,8 +43,10 @@ def sloc(path):
 def check():
     """The problems, as strings; empty when every module is within its limit."""
     problems = []
-    for path in sorted([*SRC.rglob("*.py"), *SRC.rglob("*.js")]):
-        relative = path.relative_to(SRC).as_posix()
+    for path in sorted(
+        [*(ROOT / "src/lmlite").rglob("*.py"), *(ROOT / "src/lmlite").rglob("*.js"), *(ROOT / "tests").rglob("*.py")]
+    ):
+        relative = path.relative_to(ROOT).as_posix()
         if relative in GENERATED:
             continue
         limit = CEILINGS.get(relative, LIMIT)
