@@ -14,7 +14,6 @@ LIMIT = 400
 ROOT = Path(__file__).resolve().parents[1]
 GENERATED = {"src/lmlite/lmlite.js"}
 CEILINGS = {  # paths from the repository root; each entry goes when its file is split
-    "tests/test_llm.py": 1854,
     "tests/test_notebooks.py": 655,
     "tests/browser/test_camera.py": 412,
     "tests/browser/test_audio.py": 410,
