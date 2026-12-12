@@ -13,7 +13,7 @@ from pathlib import Path
 LIMIT = 400
 SRC = Path(__file__).resolve().parents[1] / "src/lmlite"
 GENERATED = {"lmlite.js"}
-CEILINGS = {}
+CEILINGS = {"lmlite.test.js": 1537}  # split in #221
 
 
 def sloc(path):
@@ -40,7 +40,7 @@ def check():
     problems = []
     for path in sorted([*SRC.rglob("*.py"), *SRC.rglob("*.js")]):
         relative = path.relative_to(SRC).as_posix()
-        if relative in GENERATED or relative.endswith(".test.js"):
+        if relative in GENERATED:
             continue
         limit = CEILINGS.get(relative, LIMIT)
         count = sloc(path)
