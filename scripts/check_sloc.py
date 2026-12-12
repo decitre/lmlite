@@ -13,7 +13,7 @@ from pathlib import Path
 LIMIT = 400
 SRC = Path(__file__).resolve().parents[1] / "src/lmlite"
 GENERATED = {"lmlite.js"}
-CEILINGS = {"lmlite.test.js": 1537}  # split in #221
+CEILINGS = {}
 
 
 def sloc(path):
