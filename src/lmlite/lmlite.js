@@ -1132,61 +1132,6 @@
     };
   }
 
-  // src/lmlite/js/tokenizer.js
-  async function fetchTokenizerFile(url, optional = false) {
-    const response = await fetch(url);
-    if (optional && response.status === 404) {
-      return {};
-    }
-    if (!response.ok) {
-      throw new Error(`${response.status} ${response.statusText} for ${url}`);
-    }
-    return response.json();
-  }
-  async function loadTokenizer(modelName = null, tokenizerJson = null, tokenizerConfig = null, hostedModelsUrl = null) {
-    try {
-      let jsonUrl, configUrl;
-      if (modelName) {
-        const [modelId, revision = "main"] = resolveModelId(modelName).split("@", 2);
-        const base = await getHostedModelBase(modelName, hostedModelsUrl);
-        const root = base ? new URL(`${modelId}/`, base).href : `https://huggingface.co/${modelId}/resolve/${revision}/`;
-        [jsonUrl, configUrl] = [`${root}tokenizer.json`, `${root}tokenizer_config.json`];
-      } else {
-        const resolve = (path) => {
-          const url = new URL(path, siteRoot() ?? globalThis.location?.href);
-          if (!["http:", "https:"].includes(url.protocol)) {
-            throw new Error(`tokenizer files must be HTTP(S) URLs, got ${url.href}`);
-          }
-          return url.href;
-        };
-        jsonUrl = resolve(tokenizerJson);
-        configUrl = tokenizerConfig ? resolve(tokenizerConfig) : null;
-      }
-      const [transformers, json, config] = await Promise.all([
-        loadTransformers(),
-        fetchTokenizerFile(jsonUrl),
-        // A model without tokenizer_config.json still tokenizes from tokenizer.json alone.
-        configUrl ? fetchTokenizerFile(configUrl, Boolean(modelName)) : {}
-      ]);
-      const { PreTrainedTokenizer } = transformers;
-      const name = config.tokenizer_class?.replace(/Fast$/, "");
-      const named = name ? transformers[name] : null;
-      const Tokenizer = named?.prototype instanceof PreTrainedTokenizer ? named : PreTrainedTokenizer;
-      const tokenizer = new Tokenizer(json, config);
-      return {
-        vocab_size: tokenizer.get_vocab().size,
-        // JSON keeps ids plain Python ints across both kernel bridges.
-        encode: (text, addSpecialTokens = false) => JSON.stringify(tokenizer.encode(text, { add_special_tokens: addSpecialTokens })),
-        decode: (ids) => tokenizer.decode(JSON.parse(ids))
-      };
-    } catch (error) {
-      throw new Error(
-        `Failed to load tokenizer from '${modelName ?? tokenizerJson}': ${String(error?.message ?? error)}`,
-        { cause: error }
-      );
-    }
-  }
-
   // src/lmlite/js/tokens.js
   function tokenDistribution(logits, n) {
     let max = -Infinity;
@@ -1261,6 +1206,196 @@
       await new Promise((resolve) => setTimeout(resolve, 0));
       return forward(...args);
     };
+  }
+
+  // src/lmlite/js/loaders.js
+  async function initGenerator(rt, { pipeline, env, report, onProgress, sourceOptions }) {
+    let stage = "load";
+    try {
+      const generatorModelId = resolveModelId(rt.generatorModel).replace(/@main$/, "");
+      report(generatorModelId, "loading");
+      console.log(`Loading text-generation model: ${generatorModelId}`);
+      const { backend, reason } = await loadWithBackendFallback({
+        device: rt.backend,
+        enabled: rt.backendFallback,
+        what: generatorModelId,
+        load: async (device) => {
+          stage = "load";
+          rt.generator = await rt._loadPipelineWithDtypeFallback(
+            pipeline,
+            "text-generation",
+            generatorModelId,
+            {
+              device,
+              ...sourceOptions(generatorModelId),
+              progress_callback: onProgress(generatorModelId)
+            }
+          );
+          yieldBeforeEachStep(rt.generator.model);
+          console.log(`Model loaded successfully: ${rt.generatorModel}`);
+          console.log(`Warming up model...`);
+          report(generatorModelId, "warming up");
+          stage = "warm up";
+          await rt.generator("test", { max_new_tokens: 1 });
+          console.log(`Model warm-up complete`);
+        },
+        cleanup: () => rt._release("generator")
+        // the WebGPU buffers go before the second load
+      });
+      rt._useBackend(backend, reason);
+    } catch (error) {
+      throw loadFailure({ stage, what: "text-generation", model: rt.generatorModel, backend: rt.backend, error, env });
+    }
+  }
+  async function initEmbedder(rt, { pipeline, env, report, onProgress, sourceOptions }) {
+    try {
+      const embeddingModelId = resolveModelId(rt.embeddingModel).replace(/@main$/, "");
+      report(embeddingModelId, "loading");
+      console.log(`Loading embedding model: ${embeddingModelId}`);
+      const embeddingOptions = {
+        ...sourceOptions(embeddingModelId),
+        progress_callback: onProgress(embeddingModelId)
+      };
+      if (rt.embeddingDtype) {
+        console.log(`Pinning embedding dtype: ${rt.embeddingDtype}`);
+      }
+      const { value, backend, reason } = await loadWithBackendFallback({
+        device: rt.embeddingBackend,
+        enabled: rt.backendFallback,
+        what: embeddingModelId,
+        load: (device) => pipeline("feature-extraction", embeddingModelId, {
+          ...embeddingOptions,
+          ...device === null ? {} : { device },
+          ...rt.embeddingDtype ? { dtype: rt.embeddingDtype } : {},
+          ...limitedHeap() ? { session_options: PACKING_OFF } : {}
+        })
+      });
+      rt.embedder = value;
+      if (reason) {
+        rt.embeddingBackend = backend;
+        rt.fallbackReason = reason;
+      }
+      console.log(`Embedding model loaded successfully: ${rt.embeddingModel}`);
+    } catch (error) {
+      throw new Error(
+        `Failed to load embedding model '${rt.embeddingModel}': ${error.message}`
+      );
+    }
+  }
+  async function initClassifier(rt, { pipeline, env, report, onProgress, sourceOptions }) {
+    try {
+      const classificationModelId = resolveModelId(rt.classificationModel).replace(/@main$/, "");
+      report(classificationModelId, "loading");
+      console.log(`Loading classification model: ${classificationModelId}`);
+      const { value, backend, reason } = await loadWithBackendFallback({
+        device: rt.backend,
+        enabled: rt.backendFallback,
+        what: classificationModelId,
+        load: (device) => rt._loadPipelineWithDtypeFallback(
+          pipeline,
+          "text-classification",
+          classificationModelId,
+          {
+            device,
+            ...sourceOptions(classificationModelId),
+            progress_callback: onProgress(classificationModelId)
+          }
+        )
+      });
+      rt.classifier = value;
+      rt._useBackend(backend, reason);
+      console.log(`Classification model loaded successfully: ${rt.classificationModel}`);
+    } catch (error) {
+      throw new Error(
+        `Failed to load classification model '${rt.classificationModel}': ${error.message}`
+      );
+    }
+  }
+  async function initTask(rt, { pipeline, env, report, onProgress, sourceOptions }) {
+    try {
+      const taskModelId = resolveModelId(rt.taskModel).replace(/@main$/, "");
+      report(taskModelId, "loading");
+      console.log(`Loading ${rt.task} model: ${taskModelId}`);
+      const { value, backend, reason } = await loadWithBackendFallback({
+        device: rt.backend,
+        enabled: rt.backendFallback,
+        what: taskModelId,
+        load: (device) => rt._loadPipelineWithDtypeFallback(
+          pipeline,
+          rt.task,
+          taskModelId,
+          {
+            device,
+            ...sourceOptions(taskModelId),
+            progress_callback: onProgress(taskModelId)
+          },
+          taskDtypes(device)
+        )
+      });
+      rt.taskPipeline = value;
+      if (rt.imageSize !== null) {
+        setImageSize(rt.taskPipeline, rt.imageSize, rt.task);
+      }
+      rt._useBackend(backend, reason);
+      console.log(`${rt.task} model loaded successfully: ${rt.taskModel}`);
+    } catch (error) {
+      throw loadFailure({ stage: "load", what: rt.task, model: rt.taskModel, backend: rt.backend, error, env });
+    }
+  }
+
+  // src/lmlite/js/tokenizer.js
+  async function fetchTokenizerFile(url, optional = false) {
+    const response = await fetch(url);
+    if (optional && response.status === 404) {
+      return {};
+    }
+    if (!response.ok) {
+      throw new Error(`${response.status} ${response.statusText} for ${url}`);
+    }
+    return response.json();
+  }
+  async function loadTokenizer(modelName = null, tokenizerJson = null, tokenizerConfig = null, hostedModelsUrl = null) {
+    try {
+      let jsonUrl, configUrl;
+      if (modelName) {
+        const [modelId, revision = "main"] = resolveModelId(modelName).split("@", 2);
+        const base = await getHostedModelBase(modelName, hostedModelsUrl);
+        const root = base ? new URL(`${modelId}/`, base).href : `https://huggingface.co/${modelId}/resolve/${revision}/`;
+        [jsonUrl, configUrl] = [`${root}tokenizer.json`, `${root}tokenizer_config.json`];
+      } else {
+        const resolve = (path) => {
+          const url = new URL(path, siteRoot() ?? globalThis.location?.href);
+          if (!["http:", "https:"].includes(url.protocol)) {
+            throw new Error(`tokenizer files must be HTTP(S) URLs, got ${url.href}`);
+          }
+          return url.href;
+        };
+        jsonUrl = resolve(tokenizerJson);
+        configUrl = tokenizerConfig ? resolve(tokenizerConfig) : null;
+      }
+      const [transformers, json, config] = await Promise.all([
+        loadTransformers(),
+        fetchTokenizerFile(jsonUrl),
+        // A model without tokenizer_config.json still tokenizes from tokenizer.json alone.
+        configUrl ? fetchTokenizerFile(configUrl, Boolean(modelName)) : {}
+      ]);
+      const { PreTrainedTokenizer } = transformers;
+      const name = config.tokenizer_class?.replace(/Fast$/, "");
+      const named = name ? transformers[name] : null;
+      const Tokenizer = named?.prototype instanceof PreTrainedTokenizer ? named : PreTrainedTokenizer;
+      const tokenizer = new Tokenizer(json, config);
+      return {
+        vocab_size: tokenizer.get_vocab().size,
+        // JSON keeps ids plain Python ints across both kernel bridges.
+        encode: (text, addSpecialTokens = false) => JSON.stringify(tokenizer.encode(text, { add_special_tokens: addSpecialTokens })),
+        decode: (ids) => tokenizer.decode(JSON.parse(ids))
+      };
+    } catch (error) {
+      throw new Error(
+        `Failed to load tokenizer from '${modelName ?? tokenizerJson}': ${String(error?.message ?? error)}`,
+        { cause: error }
+      );
+    }
   }
 
   // src/lmlite/js/index.js
@@ -1345,138 +1480,18 @@
       env.useBrowserCache = true;
       console.log("Using browser cache (Hugging Face Cache API - Transformers.js v4)");
       const sourceOptions = (model) => this.hostedModels.includes(model) ? { local_files_only: true } : {};
+      const load = { pipeline, env, report, onProgress, sourceOptions };
       if (this.generatorModel) {
-        let stage = "load";
-        try {
-          const generatorModelId = resolveModelId(this.generatorModel).replace(/@main$/, "");
-          report(generatorModelId, "loading");
-          console.log(`Loading text-generation model: ${generatorModelId}`);
-          const { backend, reason } = await loadWithBackendFallback({
-            device: this.backend,
-            enabled: this.backendFallback,
-            what: generatorModelId,
-            load: async (device) => {
-              stage = "load";
-              this.generator = await this._loadPipelineWithDtypeFallback(
-                pipeline,
-                "text-generation",
-                generatorModelId,
-                {
-                  device,
-                  ...sourceOptions(generatorModelId),
-                  progress_callback: onProgress(generatorModelId)
-                }
-              );
-              yieldBeforeEachStep(this.generator.model);
-              console.log(`Model loaded successfully: ${this.generatorModel}`);
-              console.log(`Warming up model...`);
-              report(generatorModelId, "warming up");
-              stage = "warm up";
-              await this.generator("test", { max_new_tokens: 1 });
-              console.log(`Model warm-up complete`);
-            },
-            cleanup: () => this._release("generator")
-            // the WebGPU buffers go before the second load
-          });
-          this._useBackend(backend, reason);
-        } catch (error) {
-          throw loadFailure({ stage, what: "text-generation", model: this.generatorModel, backend: this.backend, error, env });
-        }
+        await initGenerator(this, load);
       }
       if (this.embeddingModel) {
-        try {
-          const embeddingModelId = resolveModelId(this.embeddingModel).replace(/@main$/, "");
-          report(embeddingModelId, "loading");
-          console.log(`Loading embedding model: ${embeddingModelId}`);
-          const embeddingOptions = {
-            ...sourceOptions(embeddingModelId),
-            progress_callback: onProgress(embeddingModelId)
-          };
-          if (this.embeddingDtype) {
-            console.log(`Pinning embedding dtype: ${this.embeddingDtype}`);
-          }
-          const { value, backend, reason } = await loadWithBackendFallback({
-            device: this.embeddingBackend,
-            enabled: this.backendFallback,
-            what: embeddingModelId,
-            load: (device) => pipeline("feature-extraction", embeddingModelId, {
-              ...embeddingOptions,
-              ...device === null ? {} : { device },
-              ...this.embeddingDtype ? { dtype: this.embeddingDtype } : {},
-              ...limitedHeap() ? { session_options: PACKING_OFF } : {}
-            })
-          });
-          this.embedder = value;
-          if (reason) {
-            this.embeddingBackend = backend;
-            this.fallbackReason = reason;
-          }
-          console.log(`Embedding model loaded successfully: ${this.embeddingModel}`);
-        } catch (error) {
-          throw new Error(
-            `Failed to load embedding model '${this.embeddingModel}': ${error.message}`
-          );
-        }
+        await initEmbedder(this, load);
       }
       if (this.classificationModel) {
-        try {
-          const classificationModelId = resolveModelId(this.classificationModel).replace(/@main$/, "");
-          report(classificationModelId, "loading");
-          console.log(`Loading classification model: ${classificationModelId}`);
-          const { value, backend, reason } = await loadWithBackendFallback({
-            device: this.backend,
-            enabled: this.backendFallback,
-            what: classificationModelId,
-            load: (device) => this._loadPipelineWithDtypeFallback(
-              pipeline,
-              "text-classification",
-              classificationModelId,
-              {
-                device,
-                ...sourceOptions(classificationModelId),
-                progress_callback: onProgress(classificationModelId)
-              }
-            )
-          });
-          this.classifier = value;
-          this._useBackend(backend, reason);
-          console.log(`Classification model loaded successfully: ${this.classificationModel}`);
-        } catch (error) {
-          throw new Error(
-            `Failed to load classification model '${this.classificationModel}': ${error.message}`
-          );
-        }
+        await initClassifier(this, load);
       }
       if (this.task) {
-        try {
-          const taskModelId = resolveModelId(this.taskModel).replace(/@main$/, "");
-          report(taskModelId, "loading");
-          console.log(`Loading ${this.task} model: ${taskModelId}`);
-          const { value, backend, reason } = await loadWithBackendFallback({
-            device: this.backend,
-            enabled: this.backendFallback,
-            what: taskModelId,
-            load: (device) => this._loadPipelineWithDtypeFallback(
-              pipeline,
-              this.task,
-              taskModelId,
-              {
-                device,
-                ...sourceOptions(taskModelId),
-                progress_callback: onProgress(taskModelId)
-              },
-              taskDtypes(device)
-            )
-          });
-          this.taskPipeline = value;
-          if (this.imageSize !== null) {
-            setImageSize(this.taskPipeline, this.imageSize, this.task);
-          }
-          this._useBackend(backend, reason);
-          console.log(`${this.task} model loaded successfully: ${this.taskModel}`);
-        } catch (error) {
-          throw loadFailure({ stage: "load", what: this.task, model: this.taskModel, backend: this.backend, error, env });
-        }
+        await initTask(this, load);
       }
       report("", "ready");
     }
