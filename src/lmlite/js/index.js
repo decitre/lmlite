@@ -1,20 +1,20 @@
 // lmLite JS runtime
 
-import { AudioRecorder, encodeWav, fetchWavSamples, mixChannels } from './audio.js';
+import { AudioRecorder, encodeWav, mixChannels } from './audio.js';
 import { isEmptyResult, isWebGPUFailure } from './backend.js';
 import { clearModelCache, getCachedModels, isModelCached, loadModelToCache } from './cache.js';
 import { getHostedModelBase, hostedModelBases, routeHostedModels } from './hosted.js';
 import { getModelInfo, getModelLatestRevision, getModelTask } from './hub.js';
 import { resolveModelId } from './ids.js';
-import { adoptImages, packImages, setImageSize, toRawImage } from './images.js';
 import { loadOnnxModel } from './onnx.js';
 import { cosineSimilarity, cosineSimilarityBatch } from './similarity.js';
-import { AUDIO_INPUT_TASKS, IMAGE_OUTPUT_TASKS, IMAGE_TASKS, SPEECH_TASKS, SUPPORTED_TASKS, unsupportedTaskError } from './tasks.js';
+import { SUPPORTED_TASKS, unsupportedTaskError } from './tasks.js';
 import { loadPipelineWithDtypeFallback } from './dtypes.js';
 import { exportModelFiles, exportViaPython } from './export.js';
 import { Classification } from './classification.js';
 import { Embedding } from './embedding.js';
 import { initGenerator, initTask } from './loaders.js';
+import { Task } from './task.js';
 import { loadTokenizer } from './tokenizer.js';
 import { tokenRecorder, yieldBeforeEachStep } from './tokens.js';
 import { loadTransformers, refreshTransformers } from './vendor.js';
@@ -42,6 +42,7 @@ class BrowserRuntime {
     this.embedding = new Embedding(this, config);
     this.classification = new Classification(this, config);
     this.taskPipeline = null;
+    this.tasks = new Task(this);
   }
 
   // The embedding pipeline and its backend are read and set by name (Python reads `embeddingBackend`).
@@ -260,7 +261,7 @@ class BrowserRuntime {
   // running runTasks() after the current batch (it returns the results so far).
   async cancel() {
     const generation = this._generation;
-    const batches = this._batchRun;
+    const batches = this.tasks.batchRun;
     if (!generation && !batches) {
       return false;
     }
@@ -383,168 +384,19 @@ class BrowserRuntime {
     return this.classification.run(text, top_k);
   }
 
-  async runTask(inputs, options = {}) {
-    if (!this.taskPipeline) {
-      throw new Error(this.task ? `${this.task} pipeline not initialized` : "No pipeline task configured");
-    }
-    // Options arrive as JSON so plain objects cross both Python browser bridges.
-    if (typeof options === 'string') {
-      options = JSON.parse(options);
-    }
-    options = options ?? {};
-    if (AUDIO_INPUT_TASKS.includes(this.task) && typeof inputs === 'string' && typeof AudioContext === 'undefined') {
-      // Kernels run in Web Workers, where Transformers.js cannot decode URLs without AudioContext.
-      inputs = await fetchWavSamples(inputs);
-    } else if (AUDIO_INPUT_TASKS.includes(this.task) && typeof inputs !== 'string' && !(inputs instanceof Float32Array)) {
-      // Raw samples (e.g. a Python list or Float64Array) become the Float32Array audio input.
-      inputs = Float32Array.from(inputs);
-    }
-    if (IMAGE_TASKS.includes(this.task)) {
-      const isBatch = Array.isArray(inputs) && inputs[0] !== 'raw';
-      inputs = isBatch ? await Promise.all(inputs.map(toRawImage)) : await toRawImage(inputs);
-    }
-    if (IMAGE_OUTPUT_TASKS.includes(this.task)) {
-      const raw = options.as_array === true;  // pixels instead of a PNG; not a Transformers.js option
-      delete options.as_array;
-      return await packImages(await this._callTask(inputs, options), raw);
-    }
-    if (SPEECH_TASKS.includes(this.task)) {
-      // [sampling rate, the float32 samples as raw bytes]: one buffer crosses the bridge, not one value per sample.
-      const { audio, sampling_rate } = await this._callTask(inputs, options);
-      return [sampling_rate, new Uint8Array(audio.buffer.slice(audio.byteOffset, audio.byteOffset + audio.byteLength))];
-    }
-    if (this.task === 'zero-shot-classification' || this.task === 'zero-shot-image-classification') {
-      const labels = options.candidate_labels;
-      delete options.candidate_labels;
-      if (labels === undefined || labels === null) {
-        throw new TypeError(`${this.task} requires candidate_labels.`);
-      }
-      return await this._callTask(inputs, labels, options);
-    }
-    if (this.task === 'image-feature-extraction') {
-      // One plain list of floats per image. Many exports have no pooler layer, so by default take the
-      // first (CLS) token of the last hidden state; `pool: true` asks the model for its pooled output.
-      let features = (await this._callTask(inputs, options)).tolist();
-      if (Array.isArray(features[0]?.[0])) {
-        features = features.map(tokens => tokens[0]);
-      }
-      return Array.isArray(inputs) ? features : features[0];
-    }
-    const output = await this._callTask(inputs, options);
-    // A single translation input returns one result, like the other tasks.
-    if (this.task === 'translation' && !Array.isArray(inputs) && Array.isArray(output) && output.length === 1) {
-      return output[0];
-    }
-    return output;
+  runTask(inputs, options) {
+    return this.tasks.run(inputs, options);
   }
 
-  // Runs `inputs` in batches of `batchSize` inputs per task call, calling onProgress(done, total) after each batch.
-  // With continueOnError, a failing batch is retried input by input and the failures are returned as
-  // [index, message] pairs, with null in place of their results; otherwise the first error is thrown.
-  // cancel() stops it after the current batch. Returns {results, errors, cancelled}, where results covers the
-  // inputs run so far.
-  async runTasks(inputs, batchSize = 8, options = {}, onProgress = null, continueOnError = false) {
-    if (this._batchRun) {
-      throw new Error("Another map() is running on this instance; await it or call cancel() first.");
-    }
-    if (typeof options === 'string') {
-      options = JSON.parse(options);
-    }
-    const run = this._batchRun = { cancelled: false };
-    run.done = new Promise((resolve) => { run.finish = resolve; });
-    const total = inputs.length;
-    // A list of numbers is one audio clip, speech synthesis takes one text, and an image result is one structure:
-    // those tasks run one input per call.
-    const oneAtATime = AUDIO_INPUT_TASKS.includes(this.task) || SPEECH_TASKS.includes(this.task)
-      || IMAGE_OUTPUT_TASKS.includes(this.task);
-    const size = oneAtATime ? 1 : Math.max(1, batchSize);
-    const callBatch = async (items) => {
-      const taskOptions = { ...options };  // runTask() consumes candidate_labels
-      const output = oneAtATime
-        ? [await this.runTask(items[0], taskOptions)]
-        : await this.runTask(items, taskOptions);
-      if (!Array.isArray(output) || output.length !== items.length) {
-        throw new Error(`${this.task} returned ${Array.isArray(output) ? output.length : 'no list of'} results for ${items.length} inputs`);
-      }
-      return output;
-    };
-    const results = [];
-    const errors = [];
-    try {
-      for (let start = 0; start < total && !run.cancelled; start += size) {
-        const items = inputs.slice(start, start + size);
-        try {
-          results.push(...await callBatch(items));
-        } catch (error) {
-          if (!continueOnError) {
-            throw error;
-          }
-          for (const [offset, item] of items.entries()) {
-            try {
-              results.push(...await callBatch([item]));
-            } catch (itemError) {
-              results.push(null);
-              errors.push([start + offset, String(itemError?.message ?? itemError)]);
-            }
-          }
-        }
-        onProgress?.(results.length, total);
-      }
-      return { results, errors, cancelled: run.cancelled };
-    } finally {
-      this._batchRun = null;
-      run.finish();
-    }
+  runTasks(...args) {
+    return this.tasks.runAll(...args);
   }
 
-  async _callTask(...args) {
-    let output;
-    try {
-      output = await this.taskPipeline(...args);
-    } catch (error) {
-      if (this.backend === 'webgpu' && isWebGPUFailure(error)) {
-        refreshTransformers();
-        if (this.backendFallback) {
-          return await this._retryTaskOnWasm(String(error?.message ?? error), args);
-        }
-      }
-      throw new Error(`${this.task} failed: ${String(error?.message ?? error)}`, { cause: error });
-    }
-    // Some adapters run without an error and return nothing (Adreno 6xx). A truly empty photo or silence costs one
-    // more run on WASM, and WASM's answer is the one returned.
-    if (this.backend === 'webgpu' && this.backendFallback && isEmptyResult(output)) {
-      return await this._retryTaskOnWasm('WebGPU returned an empty result', args);
-    }
-    return output;
+  _callTask(...args) {
+    return this.tasks.call(...args);
   }
 
-  // A WebGPU run that raised or returned nothing: free the pipeline, load the same model on WASM (from the fresh
-  // Transformers.js the caller asked for after an error), run once more. Later runs of this runtime stay on WASM.
-  async _retryTaskOnWasm(reason, args) {
-    console.warn(`WebGPU failed running ${this.task}, using WASM: ${reason}`);
-    try {
-      await this._release('taskPipeline');
-    } catch {
-      // The failed pipeline is gone either way; a release error must not hide the retry.
-    }
-    try {
-      const { pipeline, RawImage } = await loadTransformers();
-      args = args.map((arg) => adoptImages(arg, RawImage));
-      const modelId = resolveModelId(this.taskModel).replace(/@main$/, '');
-      this.taskPipeline = await this._loadPipelineWithDtypeFallback(pipeline, this.task, modelId, {
-        device: 'wasm',
-        ...(this.hostedModels.includes(modelId) ? { local_files_only: true } : {}),
-      });
-      if (this.imageSize !== null) {
-        setImageSize(this.taskPipeline, this.imageSize, this.task);
-      }
-      this._useBackend('wasm', reason);
-      return await this.taskPipeline(...args);
-    } catch (retryError) {
-      throw new Error(`${this.task} failed: ${String(retryError?.message ?? retryError)} (WebGPU had failed first: ${reason})`,
-        { cause: retryError });
-    }
-  }
+  get _batchRun() { return this.tasks.batchRun; }
 }
 
 // --- Bare ONNX models ---
