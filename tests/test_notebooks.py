@@ -239,7 +239,7 @@ async def test_notebooks_run_in_order_and_dispose_models(path, monkeypatch):
         steps = namespace["result"].steps
         assert namespace["question"] == "Example transcript."
         assert [(step["outcome"], step.get("tool")) for step in steps] == [("ok", "look"), ("answer", None)]
-        assert steps[0]["detail"] == "Objects in the photo: cat"
+        assert steps[0]["detail"] == "The photo shows: cat."
         assert [i.config.get("task") for i in instances] == [
             None,
             None,
