@@ -47,7 +47,11 @@ def fake_microphone(monkeypatch):
         self.info = info  # what the browser sends before the recording itself
         return buffer.getvalue()
 
+    async def request(self, prompt, timeout=None, max_seconds=None):
+        return await wait(self)
+
     monkeypatch.setattr("lmlite.audio.AudioRecorder.wait", wait)
+    monkeypatch.setattr("lmlite.audio.AudioRecorder.request", request)
 
 
 def fake_camera(monkeypatch):
@@ -65,7 +69,11 @@ def fake_camera(monkeypatch):
         self.info = {"width": 64, "height": 48, "bytes": len(buffer.getvalue())}
         return buffer.getvalue()
 
+    async def request(self, prompt, timeout=None):
+        return await wait(self)
+
     monkeypatch.setattr("lmlite.camera.CameraCapture.wait", wait)
+    monkeypatch.setattr("lmlite.camera.CameraCapture.request", request)
 
 
 def fake_onnx_notebook_world(monkeypatch):
