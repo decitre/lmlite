@@ -73,6 +73,19 @@ async def test_notebooks_run_in_order_and_dispose_models(path, monkeypatch):
     if path.name == "ch22_multimodal-agent.ipynb":
         fake_microphone(monkeypatch)
         fake_camera(monkeypatch)
+        from lmlite.audio import AudioRecorder, CaptureCancelled
+
+        record = AudioRecorder.request  # the fake: a short WAV
+        asked = []
+
+        async def one_question(self, prompt, timeout=None, max_seconds=None):
+            if prompt.startswith("Ask your question"):
+                if asked:  # the second time, the user taps Cancel to finish the loop
+                    raise CaptureCancelled("done")
+                asked.append(prompt)
+            return await record(self, prompt, timeout, max_seconds)
+
+        monkeypatch.setattr(AudioRecorder, "request", one_question)
         replies = iter(['{"tool": "look", "arguments": {}}', '{"answer": "A cat."}'])
 
         async def scripted_chat(self, messages):  # the model asks for a photo, then answers from what it sees
@@ -218,11 +231,12 @@ async def test_notebooks_run_in_order_and_dispose_models(path, monkeypatch):
         assert [(step["outcome"], step.get("tool")) for step in steps] == [("ok", "look"), ("answer", None)]
         assert steps[0]["detail"] == "Objects in the photo: cat"
         assert [i.config.get("task") for i in instances] == [
-            "automatic-speech-recognition",
             None,
+            "automatic-speech-recognition",
             "object-detection",
             "text-to-speech",
         ]
+        assert namespace["answer"] == "A cat."
     if path.name == "ch99_model-info.ipynb":
         # Widget behavior is covered by test_widgets.py; check the notebook wires it up.
         (model_row,) = namespace["manager"].rows.children
