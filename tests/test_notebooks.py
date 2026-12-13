@@ -95,7 +95,17 @@ async def test_notebooks_run_in_order_and_dispose_models(path, monkeypatch):
         async def create(cls, **config):  # the tools load a small model while the language model stays loaded
             return cls(config)
 
+        async def embed(self, text):  # one-hot: see, instrument, anything else (the question, so the model chooses)
+            words = text.lower()
+            best = (
+                0
+                if any(w in words for w in ("see", "front", "object", "camera"))
+                else (1 if any(w in words for w in ("instrument", "sound", "listen")) else 2)
+            )
+            return [float(i == best) for i in range(3)]
+
         monkeypatch.setattr(ExampleLLM, "chat", scripted_chat)
+        monkeypatch.setattr(ExampleLLM, "embed", embed)
         monkeypatch.setattr(ExampleLLM, "create", classmethod(create))
     onnx_models = []
     if path.name == "ch19_onnx-models.ipynb":
@@ -232,11 +242,13 @@ async def test_notebooks_run_in_order_and_dispose_models(path, monkeypatch):
         assert steps[0]["detail"] == "Objects in the photo: cat"
         assert [i.config.get("task") for i in instances] == [
             None,
+            None,
             "automatic-speech-recognition",
             "object-detection",
             "text-to-speech",
         ]
         assert namespace["answer"] == "A cat."
+        assert instances[1].config["embedding_model"] == "Xenova/all-MiniLM-L6-v2"
     if path.name == "ch99_model-info.ipynb":
         # Widget behavior is covered by test_widgets.py; check the notebook wires it up.
         (model_row,) = namespace["manager"].rows.children
