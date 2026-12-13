@@ -70,6 +70,20 @@ async def test_notebooks_run_in_order_and_dispose_models(path, monkeypatch):
             return [float(i == best) for i in range(len(groups) + 1)]
 
         monkeypatch.setattr(ExampleLLM, "embed", keyword_embed)
+    if path.name == "ch22_multimodal-agent.ipynb":
+        fake_microphone(monkeypatch)
+        fake_camera(monkeypatch)
+        replies = iter(['{"tool": "look", "arguments": {}}', '{"answer": "A cat."}'])
+
+        async def scripted_chat(self, messages):  # the model asks for a photo, then answers from what it sees
+            chats.append(messages)
+            return next(replies)
+
+        async def create(cls, **config):  # the tools load a small model while the language model stays loaded
+            return cls(config)
+
+        monkeypatch.setattr(ExampleLLM, "chat", scripted_chat)
+        monkeypatch.setattr(ExampleLLM, "create", classmethod(create))
     onnx_models = []
     if path.name == "ch19_onnx-models.ipynb":
         onnx_models = fake_onnx_notebook_world(monkeypatch)
@@ -198,6 +212,17 @@ async def test_notebooks_run_in_order_and_dispose_models(path, monkeypatch):
         assert (
             namespace["backend"] == "webgpu" and instances[0].config["backend"] == "webgpu"
         )  # the fake has an adapter
+    if path.name == "ch22_multimodal-agent.ipynb":
+        steps = namespace["result"].steps
+        assert namespace["question"] == "Example transcript."
+        assert [(step["outcome"], step.get("tool")) for step in steps] == [("ok", "look"), ("answer", None)]
+        assert steps[0]["detail"] == "Objects in the photo: cat"
+        assert [i.config.get("task") for i in instances] == [
+            "automatic-speech-recognition",
+            None,
+            "object-detection",
+            "text-to-speech",
+        ]
     if path.name == "ch99_model-info.ipynb":
         # Widget behavior is covered by test_widgets.py; check the notebook wires it up.
         (model_row,) = namespace["manager"].rows.children
