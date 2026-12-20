@@ -11,9 +11,9 @@
     "check:js": "node scripts/build-js.mjs --check"
   },
   "devDependencies": {
-    "vitest": "^1.0.0",
-    "@vitest/ui": "^1.0.0",
-    "@vitest/coverage-v8": "^1.0.0",
+    "vitest": "^3.2.0",
+    "@vitest/ui": "^3.2.0",
+    "@vitest/coverage-v8": "^3.2.0",
     "esbuild": "0.21.5"
   }
 }
