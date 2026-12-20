@@ -67,7 +67,7 @@ def xeus_site(tmp_path_factory):
             str(root / "site"),
             f"--XeusAddon.environment_file={root / 'environment.yml'}",
             "--XeusAddon.mount_jupyterlite_content=True",
-            f"--XeusAddon.mounts={REPO_ROOT / 'src/lmlite'}:/lib/python3.13/site-packages/lmlite",
+            f"--XeusAddon.mounts={REPO_ROOT / 'src/lmlite'}:/usr/lib/python3.13/site-packages/lmlite",
         ],
         cwd=root,
         check=True,
