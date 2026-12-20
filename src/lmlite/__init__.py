@@ -8,7 +8,7 @@ from .onnx_model import OnnxModel
 from .pipeline import SUPPORTED_TASKS, Pipeline, Speech, pipeline
 from .text_generator import TextGenerator
 from .tokenizer import Tokenizer, tokenizer
-from .tools import AgentResult, EmbeddingRouter, Tool, ToolRunner, model_tool
+from .tools import AgentResult, EmbeddingRouter, Tool, ToolRunner, model_tool, wiki_search_tool
 from .version import __version__
 
 
@@ -46,5 +46,6 @@ __all__ = [
     "model_tool",
     "pipeline",
     "tokenizer",
+    "wiki_search_tool",
     "__version__",
 ]

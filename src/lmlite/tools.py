@@ -14,8 +14,13 @@ alone, and the model only writes the answer.
 """
 
 import asyncio
+import html
 import inspect
 import json
+import re
+import urllib.error
+import urllib.parse
+import urllib.request
 from dataclasses import dataclass, field
 
 _TYPES = {"string": str, "integer": int, "number": (int, float), "boolean": bool, "array": list, "object": dict}
@@ -102,6 +107,63 @@ def model_tool(call, name, description, argument="text", *, message=False):
         lambda **arguments: call(arguments[argument]),
         {"type": "object", "properties": {argument: {"type": "string"}}, "required": [argument]},
         argument if message else None,
+    )
+
+
+def wiki_search_tool(host="en.wikipedia.org", *, timeout=10):
+    """A read-only tool that searches a MediaWiki site, for a model that answers from a remote source.
+
+    Only the query (at most 200 characters) and the result limit (1 to 5) are sent, to ``host`` and nowhere else; the
+    tool's description names the host, so it shows wherever the model's request is shown. It needs a service that
+    allows cross-origin requests (the API's ``origin=*``). In Pyodide, load the ``pyodide-http`` package first. A
+    failure (offline, blocked, a timeout, an HTTP error) comes back to the model as a tool error. The text of the
+    results is data: the runner labels it so, and a small model can still be misled by it.
+
+    Args:
+        host: The MediaWiki site, such as ``"en.wikipedia.org"``.
+        timeout: Seconds to wait for the response.
+
+    Returns:
+        A ``Tool`` named ``search_wiki`` whose ``query`` takes the user's whole message (see ``Tool.message_argument``).
+    """
+    try:
+        import pyodide_http
+
+        pyodide_http.patch_all()  # urllib goes through the browser's fetch
+    except ImportError:
+        pass
+
+    def search(query, limit=3):
+        if not query.strip() or len(query) > 200:
+            raise ValueError("query must have 1 to 200 characters")
+        parameters = {"action": "query", "list": "search", "srsearch": query, "srlimit": limit, "format": "json"}
+        url = f"https://{host}/w/api.php?" + urllib.parse.urlencode({**parameters, "origin": "*"})
+        try:
+            request = urllib.request.Request(url, headers={"User-Agent": "lmlite"})
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                hits = json.load(response)["query"]["search"]
+        except urllib.error.HTTPError as error:
+            raise RuntimeError(f"{host} answered HTTP {error.code}") from None
+        except (ValueError, KeyError, TypeError):
+            raise RuntimeError(f"{host} sent an unexpected response") from None
+        except (
+            Exception
+        ) as error:  # offline, too slow, or blocked: a browser's fetch failure is a JsException, not an OSError
+            reason = str(getattr(error, "reason", error)).splitlines()[0]
+            raise RuntimeError(f"could not reach {host}: {reason}") from None
+        found = (f"{hit['title']}: {html.unescape(re.sub('<[^>]+>', '', hit['snippet']))}" for hit in hits)
+        return "\n".join(found) or "no results"
+
+    return Tool(
+        "search_wiki",
+        f"Search {host} (the query is sent to {host}) and return the titles and snippets of the best matches.",
+        search,
+        {
+            "type": "object",
+            "properties": {"query": {"type": "string"}, "limit": {"type": "integer", "enum": [1, 2, 3, 4, 5]}},
+            "required": ["query"],
+        },
+        "query",
     )
 
 

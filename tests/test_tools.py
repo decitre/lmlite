@@ -4,11 +4,15 @@
 """Tool dispatch and the stop conditions of ToolRunner, with a model that replies from a script."""
 
 import asyncio
+import io
 import json
+import re
+import urllib.error
+import urllib.parse
 
 import pytest
 
-from lmlite.tools import EmbeddingRouter, Tool, ToolRunner, model_tool
+from lmlite.tools import EmbeddingRouter, Tool, ToolRunner, model_tool, wiki_search_tool
 
 
 class FakeModel:
@@ -397,3 +401,79 @@ def test_a_message_argument_must_be_the_only_required_string_property():
     ):
         with pytest.raises(ValueError, match="message_argument"):
             ToolRunner(FakeModel(), [tool])
+
+
+def fake_wiki(monkeypatch, body=None, error=None):
+    sent = []
+
+    def urlopen(request, timeout):
+        sent.append((request.full_url, timeout))
+        if error:
+            raise error
+        return io.BytesIO(body)
+
+    monkeypatch.setattr("urllib.request.urlopen", urlopen)
+    return sent
+
+
+def test_wiki_search_sends_only_the_query_to_the_named_host_and_returns_text(monkeypatch):
+    hits = [{"title": "Dracula", "snippet": 'a <span class="searchmatch">novel</span> by Stoker &amp; co'}]
+    sent = fake_wiki(monkeypatch, json.dumps({"query": {"search": hits}}).encode())
+    tool = wiki_search_tool("en.wikipedia.org", timeout=7)
+
+    assert "en.wikipedia.org" in tool.description
+    assert tool.func(query="Who wrote Dracula?", limit=2) == "Dracula: a novel by Stoker & co"
+    url, timeout = sent[0]
+    parts = urllib.parse.urlparse(url)
+    assert (parts.netloc, timeout) == ("en.wikipedia.org", 7)
+    assert sorted(urllib.parse.parse_qs(parts.query)) == ["action", "format", "list", "origin", "srlimit", "srsearch"]
+
+
+@pytest.mark.parametrize("query", ["", "   ", "x" * 201])
+def test_wiki_search_refuses_an_empty_or_long_query_before_any_request(monkeypatch, query):
+    sent = fake_wiki(monkeypatch, b"{}")
+    with pytest.raises(ValueError, match="1 to 200"):
+        wiki_search_tool().func(query=query)
+    assert sent == []
+
+
+@pytest.mark.parametrize(
+    ("error", "body", "message"),
+    [
+        (urllib.error.HTTPError("u", 503, "busy", {}, None), None, "answered HTTP 503"),
+        (urllib.error.URLError("offline"), None, "could not reach en.wikipedia.org: offline"),
+        (TimeoutError("timed out"), None, "could not reach en.wikipedia.org: timed out"),
+        (None, b"<html>", "unexpected response"),
+        (None, b'{"query": {}}', "unexpected response"),
+    ],
+)
+def test_wiki_search_failures_are_tool_errors_the_model_sees(monkeypatch, error, body, message):
+    fake_wiki(monkeypatch, body, error)
+
+    class Router:
+        names = {"search_wiki"}
+
+        async def route(self, text):
+            return "search_wiki"
+
+    runner = ToolRunner(FakeModel(json.dumps({"answer": "sorry"})), [wiki_search_tool()], router=Router())
+    result = asyncio.run(runner.run("Who wrote Dracula?"))
+
+    assert (result.steps[0]["outcome"], result.answer) == ("error", "sorry")
+    assert re.search(message, result.steps[0]["detail"])
+
+
+def test_wiki_search_with_a_router_runs_at_once_and_the_model_answers_from_the_result(monkeypatch):
+    fake_wiki(monkeypatch, json.dumps({"query": {"search": []}}).encode())
+
+    class Router:
+        names = {"search_wiki"}
+
+        async def route(self, message):
+            return "search_wiki"
+
+    model = FakeModel(json.dumps({"answer": "nothing found"}))
+    result = asyncio.run(ToolRunner(model, [wiki_search_tool()], router=Router()).run("Who wrote Dracula?"))
+
+    assert [(s["step"], s["outcome"], s["detail"]) for s in result.steps[:1]] == [(0, "ok", "no results")]
+    assert "Result of search_wiki (data): no results" in model.seen[0][-1]["content"]
