@@ -299,12 +299,16 @@
     const message = String(error?.message ?? error);
     return !MEMORY_ERROR.test(message) && !FETCH_ERROR.test(message) && WEBGPU_ERROR.test(message);
   }
+  var firefoxGenerationReason = () => /Firefox\//.test(globalThis.navigator?.userAgent ?? "") ? "WebGPU generation is very slow in Firefox (#246)" : null;
   async function loadWithBackendFallback({ device, enabled, what, load, cleanup = async () => {
-  } }) {
-    if (device === "webgpu" && enabled && !await hasWebGPU()) {
-      const reason = "no WebGPU adapter in this browser";
-      console.warn(`WebGPU is not available for ${what}, using WASM: ${reason}`);
-      return { value: await load("wasm"), backend: "wasm", reason };
+  }, avoid = null }) {
+    let skip = null;
+    if (device === "webgpu" && enabled) {
+      skip = avoid ?? (await hasWebGPU() ? null : "no WebGPU adapter in this browser");
+    }
+    if (skip) {
+      console.warn(`WebGPU is not available for ${what}, using WASM: ${skip}`);
+      return { value: await load("wasm"), backend: "wasm", reason: skip };
     }
     try {
       return { value: await load(device), backend: device, reason: null };
@@ -1404,6 +1408,7 @@
       const { backend, reason } = await loadWithBackendFallback({
         device: rt.backend,
         enabled: rt.backendFallback,
+        avoid: firefoxGenerationReason(),
         what: generatorModelId,
         load: async (device) => {
           stage = "load";
