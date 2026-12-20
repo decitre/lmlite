@@ -171,6 +171,9 @@ python = "3.11.*"
 [tool.pixi.feature.model-fixture]
 platforms = ["osx-arm64-macos14", "linux-64"]
 
+[tool.pixi.feature.model-fixture.dependencies]
+python = ">=3.11,<3.14"  # the default feature pins it; torch 2.8.0 has no wheels for newer
+
 [tool.pixi.feature.model-fixture.tasks]
 generate-embedding-fixture = "python scripts/generate_embedding_fixture.py"
 generate-tokenizer-fixture = "python scripts/generate_tokenizer_fixture.py"
