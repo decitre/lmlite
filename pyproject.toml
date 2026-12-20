@@ -44,7 +44,7 @@ dynamic = ["version"]
 
 [project.optional-dependencies]
 # Headless CPython backend running the browser's ONNX files; not needed in JupyterLite.
-native = ["onnxruntime", "tokenizers<1","huggingface_hub", "numpy"]
+native = ["onnxruntime", "tokenizers>=1", "huggingface_hub", "numpy"]
 # Working with images: Pillow decodes and draws them, NumPy holds their pixels and feeds OnnxModel. The image
 # pipelines themselves only need the browser; the notebooks that show images need both.
 images = ["numpy", "pillow>=10.1"]  # 10.1 adds ImageFont.load_default_imagefont()
@@ -210,7 +210,8 @@ python = "3.13.*"
 
 [tool.pixi.environments]
 default = ["dev"]
-model-fixture = ["dev", "model-fixture"]
+# no-default-feature: the default feature installs lmlite[native] (tokenizers>=1), which conflicts with the tokenizers==0.22.1 that transformers 4.57.1 needs
+model-fixture = { features = ["dev", "model-fixture"], no-default-feature = true }
 xeus-site = ["dev", "xeus-site"]
 docs = ["py313", "docs"]
 py311 = ["py311", "dev"]
