@@ -171,6 +171,10 @@ python = "3.11.*"
 [tool.pixi.feature.model-fixture]
 platforms = ["osx-arm64-macos14", "linux-64"]
 
+[tool.pixi.feature.model-fixture.tasks]
+generate-embedding-fixture = "python scripts/generate_embedding_fixture.py"
+generate-tokenizer-fixture = "python scripts/generate_tokenizer_fixture.py"
+
 [tool.pixi.feature.model-fixture.pypi-dependencies]
 torch = "==2.8.0"
 transformers = "==4.57.1"
@@ -234,7 +238,6 @@ install-browser = "python -m playwright install chromium"
 model-smoke = "pytest tests/browser/test_model_loading.py -m browser -v"
 embedding-smoke = "pytest tests/browser/test_embeddings.py -m browser -v"
 task-smoke = "pytest tests/browser/test_tasks.py -m browser -v"
-generate-embedding-fixture = "python scripts/generate_embedding_fixture.py"
 tokenizer-smoke = "pytest tests/browser/test_tokenizer.py -m browser -v"
 onnx-smoke = "pytest tests/browser/test_onnx_model.py -m browser -v"
 onnx-map-smoke = "pytest tests/browser/test_onnx_map.py -m browser -v"
@@ -255,7 +258,6 @@ image-output-smoke = "pytest tests/browser/test_image_outputs.py -m browser -v"
 text-to-image-smoke = "pytest tests/browser/test_text_to_image.py -m browser -v"
 lab-smoke = "pytest tests/browser/test_lab_notebooks.py -m browser -v"
 native-parity = "pytest tests/browser/test_native_parity.py -m browser -v"
-generate-tokenizer-fixture = "python scripts/generate_tokenizer_fixture.py"
 coverage = "coverage run -m pytest --ignore=tests/test_notebooks.py --ignore=tests/browser -m 'not browser' && coverage report -m"
 issue-graph = "python scripts/issue_graph.py"
 lint = "ruff check src tests scripts --fix && ruff format src tests scripts"
