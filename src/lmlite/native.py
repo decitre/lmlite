@@ -67,10 +67,11 @@ class NativeTokenizer:
     """tokenizer.json + tokenizer_config.json with Transformers.js encode/decode behavior."""
 
     def __init__(self, tokenizer_json, config=None):
-        self._tok = HFTokenizer.from_str(tokenizer_json)
+        tok = HFTokenizer.from_str(tokenizer_json)
         # Transformers.js ignores tokenizer.json padding/truncation and truncates ids itself.
-        self._tok.no_truncation()
-        self._tok.no_padding()
+        tok.truncation = None
+        tok.padding = None
+        self._tok = tok.compile()
         self.config = config or {}
         self.vocab_size = self._tok.get_vocab_size()
 
