@@ -8,6 +8,9 @@ lmLite loads models on WebAssembly (`backend="wasm"`) unless you ask for `backen
 - **Generation with `q4`** is where WebGPU wins on that Mac: SmolLM2-135M took 0.20 s for 32 tokens, against 0.98 s for `q8` on WASM (about 5x).
 - **The same test on a Galaxy S20 FE** (Chrome 158, Adreno 6xx) went the other way: 135M with `q4` on WebGPU took 2.4 to 3.1 s per prompt, against 1.4 to 2.0 s for `q8` on WASM (1.5 to 1.8x slower). Loading SmolLM2-360M with `q4` on WebGPU crashed the Chrome tab, repeatedly.
 - **Object detection on the S20** ran on WebGPU and returned an empty result for every photo; WASM found the objects.
+- **An iPad (A16, iPadOS 27.2.1, Safari)** ran 135M `q4` on WebGPU without trouble, but gained little: about 2x by the third prompt, none on the first. Detection at `fp32` took 2.7 s against 9.7 s at `q8`. The tab restarted once in a page that had run several models.
+- **A Mac with Safari 26.6** ran `q4` generation on WebGPU with no gain over `q8` on WASM, while detection took 0.22 s (about 5x faster than WASM in Chromium).
+- **Firefox 162.0.1 on the Mac** failed in three ways: `q4` and `fp16` generation fail at load, `q8` generation hangs on the first `generate()` (#246), and detection fails at run. The last one raises, so the retry catches it.
 
 ## Why a default does not follow from that
 
@@ -19,7 +22,7 @@ lmLite loads models on WebAssembly (`backend="wasm"`) unless you ask for `backen
 
 ## What a default would need
 
-Results on more devices (an iPad, other phones, Windows and Linux desktops with Intel, AMD and NVIDIA GPUs), and a way to choose by adapter, because a crash cannot be detected afterwards. One phone against one Mac was not enough to tell the winners from the losers. The crash step on the S20 is also unknown: [#161](https://github.com/decitre/lmlite/issues/161) has the checklist for finding it.
+Results on more devices (an iPhone, other phones, Windows and Linux desktops with Intel, AMD and NVIDIA GPUs), and a way to choose by adapter, because a crash cannot be detected afterwards. One phone against one Mac was not enough to tell the winners from the losers. The crash step on the S20 is also unknown: [#161](https://github.com/decitre/lmlite/issues/161) has the checklist for finding it.
 
 ## What to do instead
 
