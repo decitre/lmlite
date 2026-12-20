@@ -61,6 +61,7 @@ async def test_notebooks_run_in_order_and_dispose_models(path, monkeypatch):
             ("time", "noon"),
             ("remind", "note", "write"),
             ("joke", "napoleon", "capital", "story"),
+            ("dracula", "wrote", "hamlet"),
         ]
 
         async def keyword_embed(self, text):  # one-hot by keyword group, so the router has something to compare
@@ -70,6 +71,22 @@ async def test_notebooks_run_in_order_and_dispose_models(path, monkeypatch):
             return [float(i == best) for i in range(len(groups) + 1)]
 
         monkeypatch.setattr(ExampleLLM, "embed", keyword_embed)
+
+        import io
+        import urllib.error
+        import urllib.parse
+        import urllib.request
+
+        wiki_requests = []
+
+        def fake_wiki(request, timeout):  # en.wikipedia.org answers; any other host cannot be reached
+            wiki_requests.append(request.full_url)
+            if urllib.parse.urlparse(request.full_url).netloc != "en.wikipedia.org":
+                raise urllib.error.URLError("no route to host")
+            hit = {"title": "Dracula", "snippet": 'a <span class="searchmatch">novel</span> by Bram Stoker'}
+            return io.BytesIO(json.dumps({"query": {"search": [hit]}}).encode())
+
+        monkeypatch.setattr(urllib.request, "urlopen", fake_wiki)
     if path.name == "ch22_multimodal-agent.ipynb":
         fake_microphone(monkeypatch)
         fake_camera(monkeypatch)
@@ -224,6 +241,12 @@ async def test_notebooks_run_in_order_and_dispose_models(path, monkeypatch):
         assert [step["outcome"] for step in checked.steps] == ["invalid", "invalid", "invalid", "ok", "answer"]
         assert namespace["calls"] == [(6, 3)] and checked.answer == "18"
         assert (stuck.stopped, stuck.answer) == ("step_limit", None)
+        found, down = namespace["found"], namespace["down"]
+        assert (found.steps[0]["tool"], found.steps[0]["detail"]) == ("search_wiki", "Dracula: a novel by Bram Stoker")
+        assert found.answer == "Bram Stoker."
+        assert (down.steps[0]["outcome"], down.answer) == ("error", "The search failed.")
+        assert "no route to host" in down.steps[0]["detail"] and "unreachable.invalid" in down.steps[0]["detail"]
+        assert all("Dracula" in url and "origin=%2A" in url for url in wiki_requests)
         assert namespace["routes"] == [
             ("What is 9 times 8?", "multiply"),
             ("Do you know the time?", "current_time"),

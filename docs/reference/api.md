@@ -41,6 +41,8 @@ Generated from the docstrings. For how to use these, see the [guides](../guides/
 
 .. autofunction:: lmlite.model_tool
 
+.. autofunction:: lmlite.wiki_search_tool
+
 .. autoclass:: lmlite.AgentResult
 ```
 
