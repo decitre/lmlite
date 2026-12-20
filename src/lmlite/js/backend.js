@@ -40,13 +40,22 @@ function isWebGPUFailure(error) {
   return !MEMORY_ERROR.test(message) && !FETCH_ERROR.test(message) && WEBGPU_ERROR.test(message);
 }
 
+// Firefox generates at about 12 s per token on WebGPU, where WASM answers a prompt in about 0.5 s, and nothing fails
+// that a retry could catch (#246). shortcut: every Firefox, measured on a Mac only; narrow it when Windows and Linux report (#174, #177).
+const firefoxGenerationReason = () =>
+  /Firefox\//.test(globalThis.navigator?.userAgent ?? '') ? 'WebGPU generation is very slow in Firefox (#246)' : null;
+
 // Runs load(device). On 'webgpu', with `enabled`, a WebGPU-specific failure frees what the attempt left (cleanup) and
-// runs load('wasm') once. Returns the value, the backend that ran and why it fell back (null if it did not).
-async function loadWithBackendFallback({ device, enabled, what, load, cleanup = async () => {} }) {
-  if (device === 'webgpu' && enabled && !(await hasWebGPU())) {
-    const reason = 'no WebGPU adapter in this browser';
-    console.warn(`WebGPU is not available for ${what}, using WASM: ${reason}`);
-    return { value: await load('wasm'), backend: 'wasm', reason };
+// runs load('wasm') once. `avoid` is a reason to skip WebGPU without trying it. Returns the value, the backend that
+// ran and why it fell back (null if it did not).
+async function loadWithBackendFallback({ device, enabled, what, load, cleanup = async () => {}, avoid = null }) {
+  let skip = null;
+  if (device === 'webgpu' && enabled) {
+    skip = avoid ?? ((await hasWebGPU()) ? null : 'no WebGPU adapter in this browser');
+  }
+  if (skip) {
+    console.warn(`WebGPU is not available for ${what}, using WASM: ${skip}`);
+    return { value: await load('wasm'), backend: 'wasm', reason: skip };
   }
   try {
     return { value: await load(device), backend: device, reason: null };
@@ -83,4 +92,4 @@ function isEmptyResult(output) {
   return typeof text === 'string' && !text.trim();
 }
 
-export { isEmptyResult, PACKING_OFF, limitedHeap, isWebGPUFailure, loadWithBackendFallback };
+export { isEmptyResult, PACKING_OFF, limitedHeap, isWebGPUFailure, loadWithBackendFallback, firefoxGenerationReason };

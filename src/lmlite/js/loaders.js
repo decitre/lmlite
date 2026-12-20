@@ -1,4 +1,4 @@
-import { loadWithBackendFallback } from './backend.js';
+import { firefoxGenerationReason, loadWithBackendFallback } from './backend.js';
 import { loadFailure } from './errors.js';
 import { resolveModelId } from './ids.js';
 import { setImageSize } from './images.js';
@@ -15,6 +15,7 @@ async function initGenerator(rt, { pipeline, env, report, onProgress, sourceOpti
     const { backend, reason } = await loadWithBackendFallback({
       device: rt.backend,
       enabled: rt.backendFallback,
+      avoid: firefoxGenerationReason(),
       what: generatorModelId,
       load: async (device) => {
         stage = 'load';
