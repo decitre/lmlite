@@ -18,6 +18,26 @@ DOCS_URL = "https://huggingface.co/datasets/Xenova/transformers.js-docs/resolve/
 TIGER_URL = f"{DOCS_URL}/tiger.jpg"
 CATS_URL = f"{DOCS_URL}/cats.jpg"
 
+network_log = []
+
+
+@pytest.fixture(autouse=True)
+def clear_network_log():
+    network_log.clear()
+
+
+def watch(page):
+    """Record failed requests and console errors, so a 'network error' failure says which file and why (#230)."""
+    page.on(
+        "requestfailed", lambda request: network_log.append(f"request failed: {request.url[-90:]}: {request.failure}")
+    )
+    page.on("console", lambda m: m.type == "error" and network_log.append(f"console error: {m.text[:200]}"))
+
+
+def log():
+    return "\nBrowser log:\n" + "\n".join(network_log[-15:]) if network_log else ""
+
+
 TASKS = {
     "zero-shot-classification": (
         os.getenv("LMLITE_TEST_ZERO_SHOT_MODEL", "Xenova/mobilebert-uncased-mnli"),
@@ -65,6 +85,7 @@ def test_task_pipeline_runs_in_browser(source_server, task, backend):
         browser = playwright.chromium.launch(args=webgpu_args(backend))
         try:
             page = browser.new_page()
+            watch(page)
             page.set_default_timeout(MODEL_TIMEOUT)
             page.goto(source_server, wait_until="domcontentloaded")
             if backend == "webgpu" and not page.evaluate("async () => Boolean(await navigator.gpu?.requestAdapter())"):
@@ -87,7 +108,7 @@ def test_task_pipeline_runs_in_browser(source_server, task, backend):
         finally:
             browser.close()
 
-    assert result["ok"], f"{task} with {model} ({backend}) failed: {result.get('error')}"
+    assert result["ok"], f"{task} with {model} ({backend}) failed: {result.get('error')}{log()}"
     output = result["output"]
     if task == "zero-shot-classification":
         assert sorted(output["labels"]) == sorted(options["candidate_labels"])
@@ -115,6 +136,7 @@ def test_asr_url_runs_in_worker(source_server):
         browser = playwright.chromium.launch()
         try:
             page = browser.new_page()
+            watch(page)
             page.set_default_timeout(MODEL_TIMEOUT)
             page.goto(source_server, wait_until="domcontentloaded")
             result = page.evaluate(
@@ -148,7 +170,7 @@ def test_asr_url_runs_in_worker(source_server):
         finally:
             browser.close()
 
-    assert result["ok"], f"ASR in a worker failed: {result.get('error')}"
+    assert result["ok"], f"ASR in a worker failed: {result.get('error')}{log()}"
     assert result["audioContext"] == "undefined"
     assert "country" in result["output"]["text"].lower()
 
@@ -160,6 +182,7 @@ def test_image_bytes_and_url_run_in_worker(source_server):
         browser = playwright.chromium.launch()
         try:
             page = browser.new_page()
+            watch(page)
             page.set_default_timeout(MODEL_TIMEOUT)
             page.goto(source_server, wait_until="domcontentloaded")
             result = page.evaluate(
@@ -196,7 +219,7 @@ def test_image_bytes_and_url_run_in_worker(source_server):
         finally:
             browser.close()
 
-    assert result["ok"], f"Image input in a worker failed: {result.get('error')}"
+    assert result["ok"], f"Image input in a worker failed: {result.get('error')}{log()}"
     assert "tiger" in result["fromBytes"][0]["label"].lower()
     assert result["fromBytes"] == result["fromUrl"]
     assert "could not be decoded" in result["bad"]
@@ -211,6 +234,7 @@ def test_model_info_reports_vision_tasks(source_server, task):
         browser = playwright.chromium.launch()
         try:
             page = browser.new_page()
+            watch(page)
             page.set_default_timeout(MODEL_TIMEOUT)
             page.goto(source_server, wait_until="domcontentloaded")
             page.add_script_tag(url=f"{source_server}/src/lmlite/lmlite.js", type="module")
@@ -224,7 +248,7 @@ def test_model_info_reports_vision_tasks(source_server, task):
         finally:
             browser.close()
 
-    assert info["error"] is None, info["error"]
+    assert info["error"] is None, f"{info['error']}{log()}"
     assert info["task"] == task and info["model_id"] == model
     assert info["dtype"] and info["files"]
     assert info["download_bytes"] and info["download_bytes"] > 1_000_000

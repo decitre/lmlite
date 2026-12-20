@@ -87,7 +87,7 @@ The tasks, by theme:
 
 **Tasks (`pipeline()`, `Pipeline.map()`)**
 
-- `task-smoke`: each `pipeline()` task (zero-shot classification, translation, speech recognition, four vision tasks) on WASM and WebGPU, with real Hub models. `LMLITE_TEST_TASK_BACKENDS=wasm` restricts backends. Override a model with `LMLITE_TEST_ZERO_SHOT_MODEL`, `..._TRANSLATION_MODEL`, `..._ASR_MODEL`, `..._IMAGE_CLASSIFICATION_MODEL`, `..._ZERO_SHOT_IMAGE_MODEL`, `..._IMAGE_FEATURES_MODEL` or `..._OBJECT_DETECTION_MODEL`.
+- `task-smoke`: each `pipeline()` task (zero-shot classification, translation, speech recognition, four vision tasks) on WASM and WebGPU, with real Hub models. `LMLITE_TEST_TASK_BACKENDS=wasm` restricts backends. Override a model with `LMLITE_TEST_ZERO_SHOT_MODEL`, `..._TRANSLATION_MODEL`, `..._ASR_MODEL`, `..._IMAGE_CLASSIFICATION_MODEL`, `..._ZERO_SHOT_IMAGE_MODEL`, `..._IMAGE_FEATURES_MODEL` or `..._OBJECT_DETECTION_MODEL`. The file takes about 10 minutes of downloads. On a Mac, run it as `caffeinate -dims pixi run task-smoke`: without it, 4 of 20 tests failed with `net::ERR_NETWORK_IO_SUSPENDED` and `ERR_CONNECTION_RESET` ("network error"), and with it all 20 passed (one run each, #230). A failure now prints the failed requests.
 - `map-smoke`: `Pipeline.map()` batches, progress, `on_error` and cancelling.
 - `image-output-smoke`: the four tasks that return images, with the models of `MODELS.md` (override with `LMLITE_TEST_BACKGROUND_REMOVAL_MODEL`, `..._DEPTH_MODEL`, `..._SEGMENTATION_MODEL`, `..._IMAGE_TO_IMAGE_MODEL`).
 - `image-size-smoke`: DETR with and without `image_size=480` finds the same objects in under 70% of the time.
