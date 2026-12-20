@@ -191,7 +191,7 @@ process_for_xeus() {
         --XeusAddon.prefix="$XEUS_PREFIX" \
         --XeusAddon.empack_config="$(jl-forge xeus-pack-config --out "$WORKSPACE/empack.yml")" \
         --XeusAddon.mount_jupyterlite_content=True \
-        --XeusAddon.mounts="$(jl-forge xeus-mount "$ROOT_DIR/src/lmlite" --prefix "$XEUS_PREFIX")"
+        --XeusAddon.mounts="$(jl-forge xeus-mount "$ROOT_DIR/src/lmlite" --prefix "$XEUS_PREFIX" | sed 's|:/lib/|:/usr/lib/|')"
     add_site_assets "$XEUS_PUBLIC_DIR"
 
     deactivate
@@ -240,7 +240,7 @@ process_for_voici() {
         --XeusAddon.prefix="$VOICI_PREFIX" \
         --XeusAddon.empack_config="$(jl-forge xeus-pack-config --out "$WORKSPACE/empack-voici.yml")" \
         --XeusAddon.mount_jupyterlite_content=True \
-        --XeusAddon.mounts="$(jl-forge xeus-mount "$ROOT_DIR/src/lmlite" --prefix "$VOICI_PREFIX")"
+        --XeusAddon.mounts="$(jl-forge xeus-mount "$ROOT_DIR/src/lmlite" --prefix "$VOICI_PREFIX" | sed 's|:/lib/|:/usr/lib/|')"
     add_site_assets "$VOICI_PUBLIC_DIR"
 
     deactivate
