@@ -8,6 +8,36 @@ In a browser kernel a model runs in onnxruntime-web, on `wasm` or `webgpu`. Outs
 
 The fastest generation dtype depends on the backend: `q4` on WebGPU, `fp16` (or `q8` for files over 2 GB) on WASM, where `q4` is 4 to 8 times slower than `q8`. The default fallback order starts with `q8`, the slowest WebGPU choice, so pass `dtype="q4"` with `backend="webgpu"`. The measurements are in [the model guide](../MODELS.md#generation-dtype-selection). Why WebGPU is still opt-in: [Why WebGPU is not the default](webgpu-default.md).
 
+## A fourth way: Chrome's built-in model
+
+`backend="prompt-api"` (Chrome only, text generation only, #257) hands the prompt to Gemini Nano, which the browser downloads and runs itself. Only the first step differs from the ONNX path:
+
+```
+TextGenerator.generate / chat / chat_stream
+                    │
+        BrowserRuntime (JavaScript)
+          ┌─────────┴───────────────────────┐
+  backend="wasm" or "webgpu"        backend="prompt-api"
+          │                                 │
+  Transformers.js pipeline          LanguageModel (Chrome)
+  ONNX files from the Hub,          Gemini Nano, downloaded
+  cached by lmLite                  and managed by Chrome
+          │                                 │
+  onnxruntime-web                   Chrome's on-device runtime
+```
+
+| | ONNX pipeline (`wasm`, `webgpu`) | `prompt-api` |
+|---|---|---|
+| Model | any text-generation ONNX model you name | Gemini Nano only; the version is Chrome's choice |
+| Download | files in lmLite's cache, which you can export | one model for the whole browser, started by a click |
+| Browsers | Chrome, Firefox, Safari | Chrome, on supported hardware |
+| Streaming, `cancel()` | yes | yes |
+| `chat_tokens()` (probabilities) | yes | no |
+| `max_new_tokens`, `do_sample` | yes | no (the API has neither) |
+| Embeddings, classification, tasks | yes | no |
+
+Measure the speed with `scripts/benchmark_generation.py` ([Generation benchmark](../DEVELOPMENT.md#generation-benchmark)).
+
 ## When WebGPU fails: why fallback works the way it does
 
 With `backend="webgpu"` and `backend_fallback=True`, lmLite moves to WASM when WebGPU is the problem. [The reference](../reference/parameters.md#webgpu-fallback) lists the cases; this is the reasoning.
