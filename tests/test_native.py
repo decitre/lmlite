@@ -110,3 +110,45 @@ async def test_greedy_generation_is_deterministic():
     assert llm.js.generator.dtype == "int8"  # no model_quantized.onnx locally: falls back like lmlite.js
     first = await llm.generate("The capital of France is")
     assert first and first == await llm.generate("The capital of France is")
+
+
+@needs_native
+async def test_unconfigured_and_unsupported_calls_say_so():
+    from lmlite import native
+
+    llm = native.NativeLLM({})
+    await llm.init()
+    for call, message in (
+        (llm.embed("x"), "No embedding model"),
+        (llm.classify("x"), "No classification model"),
+        (llm.generate("x"), "not initialized"),
+    ):
+        with pytest.raises(RuntimeError, match=message):
+            await call
+    with pytest.raises(NotImplementedError, match="pipeline"):
+        await native.NativeLLM({"task": "translation"}).init()
+    assert await llm.cancel() is False
+    await llm.dispose()
+
+
+@needs_native
+async def test_a_model_directory_that_lacks_files_or_has_a_bad_dtype_is_refused():
+    from lmlite import native
+
+    root = str(FIXTURES / "tiny-bert")
+    with pytest.raises(FileNotFoundError):
+        native._model_file(root, "nope.json")
+    assert native._read_json(root, "nope.json") == {}
+    with pytest.raises(ValueError, match="Invalid dtype"):
+        native._Model(root, ["q3"], None)
+    with pytest.raises(FileNotFoundError, match="No ONNX weights"):
+        native._Model(root, ["q4"], None)
+    with pytest.raises(RuntimeError, match="Failed to load tokenizer"):
+        await native.load_tokenizer(tokenizer_json="/nope/tokenizer.json")
+
+
+def test_tokenization_spaces_are_cleaned_like_the_browser():
+    pytest.importorskip("onnxruntime")
+    from lmlite.native import _clean_up_tokenization
+
+    assert _clean_up_tokenization("I do n't know , it 's me !") == "I don't know, it's me!"
