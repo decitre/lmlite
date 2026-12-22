@@ -108,6 +108,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--user-data-dir", help="a Chrome profile with the built-in model; adds the Gemini Nano row")
     parser.add_argument("--channel", default="chrome", help="the installed browser for --user-data-dir")
+    parser.add_argument("--json", help="also write the timings to this file, for scripts/plot_generation_benchmark.py")
     parser.add_argument("--only", help="run the rows whose label or backend contains this text")
     options = parser.parse_args()
 
@@ -131,6 +132,20 @@ def main():
         print(f"running {label} on {row['backend']} ...", file=sys.stderr)
         results.append((label, row, measure(url, row, args, browser)))
     server.shutdown()
+    if options.json:
+        rows = [
+            {
+                "model": label,
+                "backend": result["backend"],
+                "dtype": row.get("dtype"),
+                "load": result["load"],
+                "runs": [
+                    {"first": run["first"], "total": run["total"], "chars": len(run["text"])} for run in result["runs"]
+                ],
+            }
+            for label, row, result in results
+        ]
+        Path(options.json).write_text(json.dumps(rows, indent=2))
     print(table(results), "", answers(results), sep="\n")
 
 
