@@ -4,16 +4,23 @@
 """``backend="chrome-prompt-api"``: Gemini Nano, through Chrome's built-in Prompt API, in a JupyterLite notebook.
 
 Kernels run in a Web Worker, which has no ``LanguageModel``, so a widget runs the runtime on the page (like the
-microphone widget) and this module sends it each call as a widget message. Imported by ``TextGenerator.create()`` when
-needed; it needs ``pip install 'lmlite[audio]'`` for anywidget.
+microphone widget). It carries the code to the page only: the calls travel over a ``BroadcastChannel`` between the page
+and the kernel's worker, because some JupyterLite kernels (the hosted site's) deliver widget messages only between cells,
+while a cell that awaits the model needs the replies at once. Imported by ``TextGenerator.create()`` when needed; it
+needs ``pip install 'lmlite[audio]'`` for anywidget.
 """
 
 import asyncio
+import contextlib
 import itertools
+import json
+import uuid
 from importlib.resources import files
 
 import anywidget
 import traitlets
+
+from ._bridge import _js_callable
 
 _ESM = """
 const hosts = new WeakSet();  // a model is attached once, however many views show it
@@ -38,9 +45,12 @@ export default {
         URL.revokeObjectURL(url);
       }
     }
+    const channel = new BroadcastChannel(model.get("channel"));
     globalThis.lmLite.attachPromptApiHost({
-      send: (message) => model.send(message),
-      onMessage: (handler) => model.on("msg:custom", handler),
+      send: (message) => channel.postMessage(JSON.stringify(message)),
+      onMessage: (handler) => {
+        channel.onmessage = (event) => handler(JSON.parse(event.data));
+      },
       askClick: () => new Promise((resolve) => {
         status.textContent = "Chrome starts the download from a click:";
         button.style.display = "";
@@ -51,7 +61,7 @@ export default {
         };
       }),
     });
-    model.send({ ready: true });  // the kernel's messages are not kept for a view that is not listening yet
+    channel.postMessage(JSON.stringify({ ready: true }));  // messages are not kept for a view that is not listening yet
     status.textContent = "Gemini Nano: connected";
   },
 };
@@ -105,18 +115,34 @@ class PromptApiHost(anywidget.AnyWidget):
 
     _esm = _ESM
     runtime = traitlets.Unicode().tag(sync=True)
+    channel = traitlets.Unicode().tag(sync=True)  # the BroadcastChannel the page and the kernel talk over
     backend = "chrome-prompt-api"
     fallbackReason = None  # there is no other backend to fall back from
 
     def __init__(self, **kwargs):
-        super().__init__(runtime=files("lmlite").joinpath("lmlite.js").read_text(), **kwargs)
+        channel = f"lmlite-chrome-prompt-api-{uuid.uuid4().hex}"  # one per widget: other tabs and notebooks stay out
+        super().__init__(runtime=files("lmlite").joinpath("lmlite.js").read_text(), channel=channel, **kwargs)
         self._ids = itertools.count(1)
         self._queues = {}  # id -> the replies of a call in progress
         self._running = set()  # ids of the generations in progress
         self._ready = asyncio.Event()  # the page is listening
-        self.on_msg(self._on_msg)
+        self._scope = contextlib.ExitStack()  # holds the channel and its callback until dispose()
+        self._open()
 
-    def _on_msg(self, _widget, content, _buffers):
+    def _open(self):
+        """Listen on the channel from the kernel's worker, where the page's view answers."""
+        import js
+
+        callback = self._scope.enter_context(_js_callable(lambda event: self._receive(str(event.data))))
+        self._port = js.BroadcastChannel.new(self.channel)
+        self._port.onmessage = callback
+        self._scope.callback(self._port.close)
+
+    def _post(self, message):
+        self._port.postMessage(json.dumps(message))
+
+    def _receive(self, text):
+        content = json.loads(text)
         if content.get("ready"):
             self._ready.set()
         queue = self._queues.get(content.get("id"))
@@ -128,7 +154,7 @@ class PromptApiHost(anywidget.AnyWidget):
         queue = self._queues[call_id] = asyncio.Queue()
         if running:
             self._running.add(call_id)
-        self.send({"id": call_id, **message})
+        self._post({"id": call_id, **message})
         return call_id, queue
 
     def _end(self, call_id):
@@ -191,9 +217,10 @@ class PromptApiHost(anywidget.AnyWidget):
     def cancel(self):
         running = bool(self._running)
         if running:
-            self.send({"op": "cancel"})
+            self._post({"op": "cancel"})
         return _Done(running)
 
     async def dispose(self):
         call_id, queue = self._start({"op": "dispose"})
         await self._result(call_id, queue)
+        self._scope.close()

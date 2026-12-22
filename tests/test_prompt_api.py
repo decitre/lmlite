@@ -14,16 +14,20 @@ from lmlite import TextGenerator  # noqa: E402
 from lmlite.prompt_api import NO_PAGE, PromptApiHost  # noqa: E402
 
 
+REAL_OPEN = PromptApiHost._open
+
+
 class FakePage:
     """Answers the messages the host sends, as the page's runtime does, and keeps them."""
 
     def __init__(self, host, monkeypatch):
         self.host, self.messages, self.silent = host, [], False
-        monkeypatch.setattr(host, "send", self.receive)
+        monkeypatch.setattr(host, "_post", self.receive)
         host._ready.set()  # the view has attached and said so
 
     def reply(self, message, **fields):
-        asyncio.get_running_loop().call_soon(self.host._on_msg, None, {"id": message["id"], **fields}, None)
+        text = json.dumps({"id": message["id"], **fields})
+        asyncio.get_running_loop().call_soon(self.host._receive, text)
 
     def receive(self, message):
         self.messages.append(message)
@@ -46,6 +50,11 @@ class FakePage:
             self.reply(message, result=f"{message['method']}: {message['args'][0]}")
 
 
+@pytest.fixture(autouse=True)
+def no_browser(monkeypatch):
+    monkeypatch.setattr(PromptApiHost, "_open", lambda self: None)  # the BroadcastChannel needs a browser kernel
+
+
 @pytest.fixture
 def page(monkeypatch):
     return lambda host: FakePage(host, monkeypatch)
@@ -61,7 +70,7 @@ async def test_init_waits_for_the_page_to_say_it_is_ready(page):
     init = asyncio.ensure_future(host.init(None, CONFIG))
     await asyncio.sleep(0.01)
     assert fake.messages == []  # a message sent before the view listens would be lost
-    host._on_msg(None, {"ready": True}, None)
+    host._receive('{"ready": true}')
     await init
     assert fake.messages[0]["op"] == "init"
 
@@ -125,14 +134,7 @@ async def test_token_probabilities_are_not_available(page):
 async def test_text_generator_create_chats_through_the_widget(monkeypatch):
     shown = []
     monkeypatch.setattr("IPython.display.display", shown.append)
-    monkeypatch.setattr(PromptApiHost, "send", lambda self, message: FakePage.receive(self._page, message))
-    original = PromptApiHost.__init__
-
-    def init(self, **kwargs):
-        original(self, **kwargs)
-        self._page = FakePage(self, monkeypatch)
-
-    monkeypatch.setattr(PromptApiHost, "__init__", init)
+    monkeypatch.setattr(PromptApiHost, "_open", lambda self: setattr(self, "_page", FakePage(self, monkeypatch)))
     llm = await TextGenerator.create(generator_model="gemini-nano", backend="chrome-prompt-api", quiet=True)
     assert shown == [llm.js] and llm.backend == "chrome-prompt-api" and llm.backend_fallback_reason is None
     assert await llm.chat([{"role": "user", "content": "Hello"}]) == 'chat: [{"role": "user", "content": "Hello"}]'
@@ -153,3 +155,31 @@ def test_a_kernel_calls_the_prompt_api_itself_only_when_it_can_see_it(monkeypatc
         fake.eval = lambda source, visible=visible: visible and "LanguageModel" in source
         monkeypatch.setitem(sys.modules, "js", fake)
         assert _kernel_has_prompt_api() is visible
+
+
+def test_the_host_talks_over_its_own_broadcast_channel(monkeypatch):
+    import sys
+    import types
+
+    posted, closed, ports = [], [], {}
+
+    def new(name):
+        ports[name] = types.SimpleNamespace(
+            postMessage=posted.append, close=lambda: closed.append(name), onmessage=None
+        )
+        return ports[name]
+
+    fake_js = types.ModuleType("js")
+    fake_js.BroadcastChannel = types.SimpleNamespace(new=new)
+    monkeypatch.setitem(sys.modules, "js", fake_js)
+    monkeypatch.setattr(PromptApiHost, "_open", REAL_OPEN)
+
+    host, other = PromptApiHost(), PromptApiHost()
+    assert host.channel.startswith("lmlite-chrome-prompt-api-") and host.channel in ports
+    assert host.channel != other.channel  # a second notebook or tab does not hear this one
+    ports[host.channel].onmessage(types.SimpleNamespace(data='{"ready": true}'))  # what the page's view sends
+    assert host._ready.is_set() and not other._ready.is_set()
+    host._post({"op": "cancel"})
+    assert posted == ['{"op": "cancel"}']
+    host._scope.close()
+    assert closed == [host.channel]
