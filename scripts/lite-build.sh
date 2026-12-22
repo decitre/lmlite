@@ -93,7 +93,7 @@ else
 fi
 
 # jl-forge makes breaking changes only in minor releases before 1.0 (its Compatibility Guarantees).
-JL_FORGE_VERSION="~=0.8.0"
+JL_FORGE_VERSION="~=0.10.1"
 # Kept between builds: xeus environments, Pyodide release and wheel downloads, Transformers.js files.
 JL_FORGE_CACHE="${JL_FORGE_CACHE:-$HOME/.cache/jl-forge}"
 
@@ -182,7 +182,7 @@ process_for_xeus() {
     # new xeus-python and dependency releases at least monthly. Delete it to refresh sooner.
     local xeus_cache="$JL_FORGE_CACHE/xeus-$(date +%Y-%m)"
     find "$JL_FORGE_CACHE" -mindepth 1 -maxdepth 1 -name 'xeus*' ! -path "$xeus_cache" -exec rm -rf {} +
-    XEUS_PREFIX=$(jl-forge xeus-env --micromamba --cache-dir "$xeus_cache" --pyproject "$ROOT_DIR/pyproject.toml" \
+    XEUS_PREFIX=$(jl-forge xeus-env --cache-dir "$xeus_cache" --pyproject "$ROOT_DIR/pyproject.toml" \
         --extras images audio camera notebook)
 
     jupyter lite build \
@@ -223,7 +223,7 @@ process_for_voici() {
     printf "${YELLOW}Create xeus-python environment${NC}\n"
     local xeus_cache="$JL_FORGE_CACHE/xeus-$(date +%Y-%m)"
     find "$JL_FORGE_CACHE" -mindepth 1 -maxdepth 1 -name 'xeus*' ! -path "$xeus_cache" -exec rm -rf {} +
-    VOICI_PREFIX=$(jl-forge xeus-env --micromamba --cache-dir "$xeus_cache" --pyproject "$ROOT_DIR/pyproject.toml" \
+    VOICI_PREFIX=$(jl-forge xeus-env --cache-dir "$xeus_cache" --pyproject "$ROOT_DIR/pyproject.toml" \
         --extras images audio camera notebook)
 
     # Listing --apps replaces the defaults: only Voici is built here. It builds from a directory of its own: jupyter
