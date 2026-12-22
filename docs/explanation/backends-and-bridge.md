@@ -10,7 +10,7 @@ The fastest generation dtype depends on the backend: `q4` on WebGPU, `fp16` (or 
 
 ## A fourth way: Chrome's built-in model
 
-`backend="prompt-api"` (Chrome only, text generation only, #257) hands the prompt to Gemini Nano, which the browser downloads and runs itself. Only the first step differs from the ONNX path:
+`backend="prompt-api"` (Chrome only, text generation only) hands the prompt to Gemini Nano, which the browser downloads and runs itself. Only the first step differs from the ONNX path:
 
 ```
 TextGenerator.generate / chat / chat_stream
