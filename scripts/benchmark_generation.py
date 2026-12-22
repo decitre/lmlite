@@ -133,7 +133,10 @@ def main():
         try:
             results.append((label, row, measure(url, row, args, browser)))
         except Exception as error:  # keep the other rows: a model that cannot run here is not a reason to lose them
-            print(f"FAILED {label} on {row['backend']}: {str(error)[-600:]}", file=sys.stderr)
+            reason = str(error).split("\n    at ")[
+                0
+            ]  # the Python traceback: its last lines say why, the JavaScript stack after it does not
+            print(f"FAILED {label} on {row['backend']}: {reason[-1200:]}", file=sys.stderr)
     server.shutdown()
     if options.json:
         rows = [
