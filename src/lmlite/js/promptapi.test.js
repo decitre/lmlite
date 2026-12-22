@@ -77,7 +77,7 @@ describe("backend='prompt-api'", () => {
     const user = { role: 'user', content: 'Hello' };
     expect(await llm.chat([system, user])).toBe('Hi there');
     const session = sessions.at(-1);
-    expect(session.options).toMatchObject({ temperature: 0.2, topK: 5, initialPrompts: [system] });
+    expect(session.options).toMatchObject({ temperature: 0.2, topK: 5, initialPrompts: [system], expectedOutputs: [{ type: 'text', languages: ['en'] }] });
     expect(session.promptStreaming.mock.calls[0][0]).toEqual([user]);
     expect(session.destroy).toHaveBeenCalled();
   });

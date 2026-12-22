@@ -45,7 +45,7 @@ ROWS = [
     ("TinyLlama-1.1B-Chat", {"generator_model": "Xenova/TinyLlama-1.1B-Chat-v1.0", "backend": "wasm", "dtype": "q8"}),
     ("Gemini Nano", {"generator_model": "gemini-nano", "backend": "prompt-api"}),
 ]
-PROMPT_API_ARGS = ["--enable-features=PromptAPIForGeminiNano,OptimizationGuideOnDeviceModel"]
+PROMPT_API_ARGS = ["--enable-features=PromptAPIForGeminiNano,OptimizationGuideOnDeviceModel:BypassPerfRequirement"]
 
 KERNEL = r"""
 import json, time
