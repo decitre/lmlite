@@ -29,27 +29,48 @@ class TextGenerator(Session):
             await llm.dispose()
     """
 
+    def _schema_args(self, schema):
+        """The extra argument a runtime call takes for ``schema``: none, or the schema as JSON."""
+        if schema is None:
+            return ()
+        if self.backend != "chrome-prompt-api":
+            raise ValueError(f'schema needs backend="chrome-prompt-api": {self.backend!r} cannot constrain its output.')
+        if not isinstance(schema, dict):
+            raise TypeError(f"schema must be a JSON Schema as a dict, got {type(schema).__name__}")
+        import json
+
+        return (json.dumps(schema, allow_nan=False),)
+
     # --- core API ---
 
-    async def generate(self, prompt: str):
+    async def generate(self, prompt: str, *, schema=None):
         """Generate text from a prompt.
 
         Args:
             prompt: The text to continue.
+            schema: A JSON Schema, as a dict, that the reply must follow. Only for
+                ``backend="chrome-prompt-api"``; validate the reply before you act on it.
+
+        Raises:
+            ValueError: ``schema`` with another backend.
+            TypeError: ``schema`` is not a dict.
 
         Returns:
             The prompt followed by the generated text, or only the generated text when the model was loaded with
             ``return_full_text=False``. If ``cancel()`` stopped it, the text so far.
         """
+        if constraint := self._schema_args(schema):
+            return await self.js.generateConstrained(prompt, *constraint)
         return await self.js.generate(prompt)
 
-    async def chat(self, messages):
+    async def chat(self, messages, *, schema=None):
         """Answer a conversation, using the chat template of the loaded model's tokenizer.
 
         Args:
             messages: A list of ``{"role": ..., "content": ...}`` dicts with string values, such as ``"system"``,
                 ``"user"`` and ``"assistant"``. A model without a chat template gets generic role labels, which does
                 not make a completion model follow instructions.
+            schema: As for ``generate()``.
 
         Returns:
             The assistant's reply, never the prompt, whatever ``return_full_text`` is. If ``cancel()`` stopped it, the
@@ -62,9 +83,10 @@ class TextGenerator(Session):
 
         # A JSON string crosses both browser bridges without runtime-specific
         # dict conversion options; JavaScript parses it into plain objects.
-        return await self.js.chat(json.dumps(messages, allow_nan=False))
+        constraint = self._schema_args(schema)  # first: a backend without chat() still gets the schema error
+        return await self.js.chat(json.dumps(messages, allow_nan=False), *constraint)
 
-    def chat_stream(self, messages):
+    def chat_stream(self, messages, *, schema=None):
         """Stream the answer to a conversation as it is generated.
 
         Generation starts on the first iteration. Leaving the loop early (``break``, an exception or a kernel
@@ -72,6 +94,7 @@ class TextGenerator(Session):
 
         Args:
             messages: As for ``chat()``.
+            schema: As for ``generate()``. The chunks are pieces of the JSON: parse it once the stream ends.
 
         Yields:
             Text chunks, usually a word with its whitespace. ``"".join(chunks).strip()`` is the ``chat()`` answer.
@@ -84,19 +107,20 @@ class TextGenerator(Session):
         """
         import json
 
-        return self._stream("chatStream", json.dumps(messages, allow_nan=False))
+        return self._stream("chatStream", json.dumps(messages, allow_nan=False), *self._schema_args(schema))
 
-    def generate_stream(self, prompt: str):
+    def generate_stream(self, prompt: str, *, schema=None):
         """Stream newly generated text for a prompt.
 
         Args:
             prompt: The text to continue.
+            schema: As for ``chat_stream()``.
 
         Yields:
             Text chunks, never including the prompt, whatever ``return_full_text`` is. Cancellation and concurrency are
             as for ``chat_stream()``.
         """
-        return self._stream("generateStream", prompt)
+        return self._stream("generateStream", prompt, *self._schema_args(schema))
 
     def chat_tokens(self, messages, alternatives=1):
         """Stream the answer to a conversation one token at a time, with the probabilities.

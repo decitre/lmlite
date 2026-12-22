@@ -17,7 +17,7 @@ class PromptApiStop {
 
 // Temperature and top-k are fixed when a session is created; the API has no token limit, so max_new_tokens is ignored.
 function promptApiGenerator(rt) {
-  return Object.assign(async (input, { return_full_text, stopping_criteria, onChunk }) => {
+  return Object.assign(async (input, { return_full_text, stopping_criteria, onChunk, responseConstraint }) => {
     const messages = typeof input === 'string' ? [{ role: 'user', content: input }] : input;
     const system = messages[0].role === 'system' ? messages.slice(0, 1) : [];
     const abort = new AbortController();
@@ -34,7 +34,8 @@ function promptApiGenerator(rt) {
     });
     let text = '';
     try {
-      for await (const chunk of session.promptStreaming(messages.slice(system.length), { signal: abort.signal })) {
+      const options = { signal: abort.signal, ...(responseConstraint && { responseConstraint }) };
+      for await (const chunk of session.promptStreaming(messages.slice(system.length), options)) {
         text += chunk;
         onChunk?.(chunk);
       }

@@ -84,6 +84,51 @@ async for chunk in llm.chat_stream([
 - **Errors** during generation are raised from the iterator.
 - **Backends**: streaming works with any generator model and backend. Cancellation is checked between tokens, so a slow first token (prompt processing on a long input) is not interrupted.
 
+## JSON Schema Output (Chrome Prompt API)
+
+With `backend="chrome-prompt-api"`, `generate()`, `chat()`, `chat_stream()` and `generate_stream()` take `schema=`, a JSON Schema as a dict. Chrome constrains the reply to it (`responseConstraint`), and raises an error for a schema it does not support. Other backends raise `ValueError`, and `chat_tokens()` has no `schema`.
+
+A reply that fits the schema is still only a suggestion. `ToolRunner` validates the tool name and arguments, and each tool checks what it is allowed to do:
+
+```python
+from lmlite import TextGenerator, Tool, ToolRunner
+
+CITY = {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"], "additionalProperties": False}
+
+
+def get_weather(city):
+    if city not in {"Lisbon", "Oslo"}:  # the permission check stays in Python
+        raise PermissionError(f"not allowed to look up {city}")
+    return f"18 C and clear in {city}"
+
+
+def choice(properties):
+    return {"type": "object", "properties": properties, "required": list(properties), "additionalProperties": False}
+
+
+SCHEMA = {"anyOf": [
+    choice({"tool": {"const": "get_weather"}, "arguments": CITY}),
+    choice({"answer": {"type": "string"}}),
+]}
+
+
+class Constrained:
+    def __init__(self, llm):
+        self.llm = llm
+
+    async def chat(self, messages):
+        return await self.llm.chat(messages, schema=SCHEMA)
+
+    async def cancel(self):
+        return await self.llm.cancel()
+
+
+llm = await TextGenerator.create(generator_model="gemini-nano", backend="chrome-prompt-api")
+runner = ToolRunner(Constrained(llm), [Tool("get_weather", "The weather in a city.", get_weather, CITY)])
+result = await runner.run("What is the weather in Lisbon?")
+print(result.answer)
+```
+
 ## Token Probabilities
 
 `chat_tokens(messages, alternatives=1)` and `generate_tokens(prompt, alternatives=1)` stream one record per generated token instead of text chunks:

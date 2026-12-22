@@ -198,14 +198,19 @@ class PromptApiHost(anywidget.AnyWidget):
     def generate(self, prompt):
         return self._run("generate", prompt)
 
-    def chat(self, messages_json):
-        return self._run("chat", messages_json)
+    # ``schema`` is at most one argument, a JSON Schema as JSON text.
 
-    def chatStream(self, messages_json):
-        return self._stream("chatStream", messages_json)
+    def generateConstrained(self, prompt, schema):
+        return self._run("generateConstrained", prompt, schema)
 
-    def generateStream(self, prompt):
-        return self._stream("generateStream", prompt)
+    def chat(self, messages_json, *schema):
+        return self._run("chat", messages_json, *schema)
+
+    def chatStream(self, messages_json, *schema):
+        return self._stream("chatStream", messages_json, *schema)
+
+    def generateStream(self, prompt, *schema):
+        return self._stream("generateStream", prompt, *schema)
 
     async def chatTokens(self, *args):
         raise NotImplementedError(
