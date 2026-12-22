@@ -18,10 +18,11 @@ CATS_URL = "https://huggingface.co/datasets/Xenova/transformers.js-docs/resolve/
 BROWSERS = ["chromium", "firefox"]  # Firefox is the reporter's browser; Safari is not covered
 
 
-def in_lab(xeus_site, notebook, action=None, args=(), permissions=(), browser_name="chromium"):
+def in_lab(xeus_site, notebook, action=None, args=(), permissions=(), browser_name="chromium", init_script=None):
     """Open `notebook`, run `action(page)` (default: run all cells), wait for the cells, return what they show.
 
-    `args` are Chromium flags, and `permissions` are granted in Chromium; Firefox gets a fake microphone by its prefs."""
+    `args` are Chromium flags, and `permissions` are granted in Chromium; Firefox gets a fake microphone by its prefs.
+    `init_script` runs in every page before its own scripts (not in the kernel's Web Worker)."""
     with sync_playwright() as playwright:
         if browser_name == "firefox":
             browser = playwright.firefox.launch(firefox_user_prefs=FIREFOX_PREFS)
@@ -37,6 +38,8 @@ def in_lab(xeus_site, notebook, action=None, args=(), permissions=(), browser_na
             )
             if permissions and browser_name == "chromium":
                 context.grant_permissions(list(permissions))
+            if init_script:
+                context.add_init_script(init_script)
             page = context.new_page()
             page.set_default_timeout(lab.TIMEOUT)
             page.on("console", lambda message: lab.console.append(f"{message.type}: {message.text[:200]}"))

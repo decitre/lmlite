@@ -1,0 +1,140 @@
+# Copyright 2026 Emmanuel Decitre
+# SPDX-License-Identifier: Apache-2.0
+
+"""backend="prompt-api": the kernel's side of the widget, with the page replaced by a function that answers messages."""
+
+import asyncio
+import json
+
+import pytest
+
+pytest.importorskip("anywidget")
+
+from lmlite import TextGenerator  # noqa: E402
+from lmlite.prompt_api import NO_PAGE, PromptApiHost  # noqa: E402
+
+
+class FakePage:
+    """Answers the messages the host sends, as the page's runtime does, and keeps them."""
+
+    def __init__(self, host, monkeypatch):
+        self.host, self.messages, self.silent = host, [], False
+        monkeypatch.setattr(host, "send", self.receive)
+        host._ready.set()  # the view has attached and said so
+
+    def reply(self, message, **fields):
+        asyncio.get_running_loop().call_soon(self.host._on_msg, None, {"id": message["id"], **fields}, None)
+
+    def receive(self, message):
+        self.messages.append(message)
+        if self.silent or message["op"] == "cancel":
+            return
+        if message["op"] == "init":
+            self.reply(
+                message, progress={"model": "gemini-nano", "status": "loading", "file": "", "loaded": 0, "total": 0}
+            )
+            self.reply(message, done=True)
+        elif message["op"] == "dispose":
+            self.reply(message, done=True)
+        elif message.get("stream"):
+            for chunk in ("Hi", " there"):
+                self.reply(message, chunk=chunk)
+            self.reply(message, done=True)
+        elif message["args"] == ["fail"]:
+            self.reply(message, error="model crashed")
+        else:
+            self.reply(message, result=f"{message['method']}: {message['args'][0]}")
+
+
+@pytest.fixture
+def page(monkeypatch):
+    return lambda host: FakePage(host, monkeypatch)
+
+
+CONFIG = {"generator_model": "gemini-nano", "temperature": 0.7, "top_k": 50, "return_full_text": True}
+
+
+async def test_init_waits_for_the_page_to_say_it_is_ready(page):
+    host = PromptApiHost()
+    fake = page(host)
+    host._ready.clear()
+    init = asyncio.ensure_future(host.init(None, CONFIG))
+    await asyncio.sleep(0.01)
+    assert fake.messages == []  # a message sent before the view listens would be lost
+    host._on_msg(None, {"ready": True}, None)
+    await init
+    assert fake.messages[0]["op"] == "init"
+
+
+async def test_init_sends_the_config_and_forwards_progress(page):
+    host = PromptApiHost()
+    fake = page(host)
+    progress = []
+    await host.init(lambda *args: progress.append(args), CONFIG)
+    assert fake.messages == [{"id": 1, "op": "init", "config": CONFIG}]
+    assert progress == [("gemini-nano", "loading", "", 0, 0)]
+
+
+async def test_init_says_so_when_the_page_never_attaches(page):
+    host = PromptApiHost()
+    with pytest.raises(RuntimeError, match="page did not answer") as error:  # no view ever says it is ready
+        await host.init(None, CONFIG, ready_timeout=0.01)
+    assert str(error.value) == NO_PAGE
+
+
+async def test_calls_return_the_pages_result_or_its_error(page):
+    host = PromptApiHost()
+    page(host)
+    assert await host.generate("Say") == "generate: Say"
+    assert await host.chat(json.dumps([])) == "chat: []"
+    with pytest.raises(RuntimeError, match="model crashed"):
+        await host.generate("fail")
+
+
+async def test_a_stream_reads_chunk_by_chunk_to_the_end(page):
+    host = PromptApiHost()
+    page(host)
+    stream = await host.chatStream("[]")
+    assert [await stream.read(), await stream.read(), await stream.read(), await stream.read()] == [
+        "Hi",
+        " there",
+        "",
+        "",
+    ]
+    assert not host._queues and not host._running
+
+
+async def test_cancel_reaches_the_page_only_while_something_runs(page):
+    host = PromptApiHost()
+    fake = page(host)
+    assert await host.cancel() is False and not fake.messages
+    fake.silent = True  # the page is busy generating
+    stream = await host.generateStream("Say")
+    assert await host.cancel() is True
+    assert fake.messages[-1] == {"op": "cancel"}
+    assert stream._id in host._running
+
+
+async def test_token_probabilities_are_not_available(page):
+    host = PromptApiHost()
+    page(host)
+    with pytest.raises(NotImplementedError, match="token probabilities"):
+        await host.chatTokens("[]", 1)
+
+
+async def test_text_generator_create_chats_through_the_widget(monkeypatch):
+    shown = []
+    monkeypatch.setattr("IPython.display.display", shown.append)
+    monkeypatch.setattr(PromptApiHost, "send", lambda self, message: FakePage.receive(self._page, message))
+    original = PromptApiHost.__init__
+
+    def init(self, **kwargs):
+        original(self, **kwargs)
+        self._page = FakePage(self, monkeypatch)
+
+    monkeypatch.setattr(PromptApiHost, "__init__", init)
+    llm = await TextGenerator.create(generator_model="gemini-nano", backend="prompt-api", quiet=True)
+    assert shown == [llm.js] and llm.backend == "prompt-api" and llm.backend_fallback_reason is None
+    assert await llm.chat([{"role": "user", "content": "Hello"}]) == 'chat: [{"role": "user", "content": "Hello"}]'
+    assert [chunk async for chunk in llm.chat_stream([{"role": "user", "content": "Hello"}])] == ["Hi", " there"]
+    await llm.dispose()
