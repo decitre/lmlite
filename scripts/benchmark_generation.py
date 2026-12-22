@@ -107,7 +107,6 @@ def answers(results):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--user-data-dir", help="a Chrome profile with the built-in model; adds the Gemini Nano row")
-    parser.add_argument("--channel", default="chrome", help="the installed browser for --user-data-dir")
     parser.add_argument("--json", help="also write the timings to this file, for scripts/plot_generation_benchmark.py")
     parser.add_argument("--only", help="run the rows whose label or backend contains this text")
     options = parser.parse_args()
@@ -120,7 +119,7 @@ def main():
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_port}"
-    browser = {"user_data_dir": options.user_data_dir, "channel": options.channel}
+    browser = {"user_data_dir": options.user_data_dir}
 
     results = []
     for label, row in ROWS:

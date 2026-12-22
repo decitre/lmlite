@@ -5,7 +5,13 @@
 
 import json
 import os
+import shutil
+import socket
+import subprocess
+import sys
+import time
 import urllib.parse
+import urllib.request
 
 import pytest
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
@@ -40,26 +46,51 @@ def webgpu_has_f16(source_server, args):
             browser.close()
 
 
+CHROME = {  # the installed Chrome
+    "darwin": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "linux": shutil.which("google-chrome") or "google-chrome",
+}
+
+
+def start_chrome(playwright, user_data_dir, args):
+    """Start the installed Chrome on a persistent profile by hand and attach Playwright to it. Playwright's own launch
+    makes Chrome say its on-device model is "unavailable", whatever default flags are dropped; a Chrome that Playwright
+    only attaches to says "available". Returns the process and its default context (stop the process when done)."""
+    executable = CHROME.get(sys.platform)
+    if executable is None or not os.path.exists(executable):
+        raise RuntimeError("the installed Chrome was not found (macOS and Linux only)")
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    process = subprocess.Popen(
+        [executable, f"--user-data-dir={user_data_dir}", f"--remote-debugging-port={port}", "--no-first-run", *args],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        for _ in range(60):
+            try:
+                urllib.request.urlopen(f"http://127.0.0.1:{port}/json/version", timeout=1)
+                break
+            except OSError:
+                time.sleep(1)
+        else:
+            raise RuntimeError("Chrome did not start: is another Chrome using this profile?")
+        return process, playwright.chromium.connect_over_cdp(f"http://127.0.0.1:{port}").contexts[0]
+    except BaseException:
+        process.terminate()
+        raise
+
+
 def run_in_pyodide(
-    source_server, code, packages=("tqdm",), requests=None, args=(), init_script=None, user_data_dir=None, channel=None
+    source_server, code, packages=("tqdm",), requests=None, args=(), init_script=None, user_data_dir=None
 ):
-    """`user_data_dir` runs in a visible, persistent profile of the installed browser `channel` (such as "chrome"),
-    which keeps what it downloaded, like Chrome's built-in model, and may update components."""
+    """`user_data_dir` runs in a visible, persistent profile of the installed Chrome (see `start_chrome`), which keeps
+    what it downloaded, like Chrome's built-in model."""
     with sync_playwright() as playwright:
+        chrome = None
         if user_data_dir:
-            browser = playwright.chromium.launch_persistent_context(
-                user_data_dir,
-                channel=channel,
-                headless=False,
-                args=list(args),
-                # Playwright turns off what Chrome's on-device model needs: component updates, background networking and the
-                # field-trial config that enables the Prompt API (availability() says "unavailable" with them).
-                ignore_default_args=[
-                    "--disable-component-update",
-                    "--disable-background-networking",
-                    "--disable-field-trial-config",
-                ],
-            )
+            chrome, browser = start_chrome(playwright, user_data_dir, args)
         else:
             browser = playwright.chromium.launch(args=list(args))
         try:
@@ -88,7 +119,11 @@ def run_in_pyodide(
                 {"server": source_server, "code": code, "packages": list(packages)},
             )
         finally:
-            browser.close()
+            if chrome:
+                chrome.terminate()
+                chrome.wait(timeout=30)
+            else:
+                browser.close()
     line = next(line for line in output.splitlines() if line.startswith("RESULT"))
     return json.loads(line.removeprefix("RESULT"))
 
