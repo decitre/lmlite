@@ -90,6 +90,37 @@ describe("backend='chrome-prompt-api'", () => {
     await expect(llm.chatTokens([{ role: 'user', content: 'Hello' }])).rejects.toThrow(/token probabilities/);
   });
 
+  it('passes a JSON Schema to Chrome as responseConstraint, for chat, generation and streams', async () => {
+    const { sessions } = stubLanguageModel();
+    const llm = await load();
+    const schema = { type: 'object', required: ['tool'] };
+    const text = JSON.stringify(schema);
+    const messages = [{ role: 'user', content: 'Hello' }];
+    const options = () => sessions.at(-1).promptStreaming.mock.calls[0][1];
+    for (const call of [() => llm.chat(messages, text), () => llm.generateConstrained('Hello', text)]) {
+      await call();
+      expect(options().responseConstraint).toEqual(schema);
+    }
+    expect(await llm.generateConstrained('Hello', text)).toBe('Hi there');  // no prompt: the result must parse
+    for (const call of [() => llm.chatStream(messages, text), () => llm.generateStream('Hello', text)]) {
+      const stream = await call();
+      while (await stream.read()) { /* to the end */ }
+      expect(options().responseConstraint).toEqual(schema);
+    }
+    await llm.chat(messages);
+    expect(options()).not.toHaveProperty('responseConstraint');
+  });
+
+  it('passes on the error Chrome gives for a schema it does not support', async () => {
+    const { LanguageModel } = stubLanguageModel();
+    const llm = await load();
+    LanguageModel.create.mockResolvedValueOnce({
+      destroy: vi.fn(),
+      promptStreaming: () => { throw new Error('NotSupportedError: bad schema'); },
+    });
+    await expect(llm.chat([{ role: 'user', content: 'Hello' }], '{"type": 1}')).rejects.toThrow(/bad schema/);
+  });
+
   it('returns the text so far when cancelled', async () => {
     stubLanguageModel();
     const llm = await load();

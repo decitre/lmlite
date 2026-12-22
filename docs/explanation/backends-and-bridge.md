@@ -34,6 +34,7 @@ TextGenerator.generate / chat / chat_stream
 | Streaming, `cancel()` | yes | yes |
 | `chat_tokens()` (probabilities) | yes | no |
 | `max_new_tokens`, `do_sample` | yes | no (the API has neither) |
+| [JSON Schema output](../guides/generate-and-chat.md#json-schema-output-chrome-prompt-api) | no | yes |
 | Embeddings, classification, tasks | yes | no |
 
 The kernel runs in a Web Worker, and Chrome offers the Prompt API only on the page, so `create()` shows a widget that runs the model on the page, as the microphone widget runs the recorder there. The calls do not travel as widget messages: some JupyterLite kernels, the hosted site's among them, deliver those only between cells, and a cell that waits for the model needs its replies at once. They go over a `BroadcastChannel` between the page and the kernel's worker instead. It must stay on screen, and Chrome may ask for a click on its button to start the download.

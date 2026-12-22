@@ -183,3 +183,33 @@ def test_the_host_talks_over_its_own_broadcast_channel(monkeypatch):
     assert posted == ['{"op": "cancel"}']
     host._scope.close()
     assert closed == [host.channel]
+
+
+SCHEMA = {"type": "object", "properties": {"tool": {"enum": ["get_time"]}}, "required": ["tool"]}
+
+
+async def test_a_schema_crosses_to_the_page_with_generation_chat_and_streams(page):
+    host = PromptApiHost()
+    fake = page(host)
+    llm = TextGenerator.__new__(TextGenerator)
+    llm.js = host
+    await llm.chat([], schema=SCHEMA)
+    await llm.generate("Say", schema=SCHEMA)
+    assert [chunk async for chunk in llm.chat_stream([], schema=SCHEMA)] == ["Hi", " there"]
+    assert [chunk async for chunk in llm.generate_stream("Say", schema=SCHEMA)] == ["Hi", " there"]
+    calls = [message for message in fake.messages if message["op"] == "run"]
+    assert [call["method"] for call in calls] == ["chat", "generateConstrained", "chatStream", "generateStream"]
+    assert all(json.loads(call["args"][1]) == SCHEMA for call in calls)
+    with pytest.raises(TypeError, match="as a dict"):
+        await llm.chat([], schema="{}")
+
+
+async def test_a_schema_is_refused_on_a_backend_that_cannot_constrain():
+    llm = TextGenerator.__new__(TextGenerator)
+    llm.js = type("Runtime", (), {"backend": "wasm"})()
+    for call in (llm.chat([], schema=SCHEMA), llm.generate("Say", schema=SCHEMA)):
+        with pytest.raises(ValueError, match="chrome-prompt-api"):
+            await call
+    for stream in (llm.chat_stream, llm.generate_stream):
+        with pytest.raises(ValueError, match="chrome-prompt-api"):
+            stream([], schema=SCHEMA)

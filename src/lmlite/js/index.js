@@ -283,9 +283,19 @@ class BrowserRuntime {
     return true;
   }
 
-  async chat(messages) {
+  // A JSON Schema, as JSON text, for Chrome's responseConstraint; Python refuses it on other backends.
+  _constraint(schema) {
+    return schema ? { responseConstraint: JSON.parse(schema) } : {};
+  }
+
+  // Never with the prompt in front: the result has to parse as JSON.
+  generateConstrained(prompt, schema) {
+    return this.generate(prompt, false, this._constraint(schema));
+  }
+
+  async chat(messages, schema) {
     const input = this._chatInput(messages);
-    const output = await this.generate(input, false);
+    const output = await this.generate(input, false, this._constraint(schema));
     if (typeof input === 'string') {
       return output.trim();
     }
@@ -296,12 +306,12 @@ class BrowserRuntime {
     return answer.content.trim();
   }
 
-  async chatStream(messages) {
-    return this._stream(this._chatInput(messages));
+  async chatStream(messages, schema) {
+    return this._stream(this._chatInput(messages), null, schema);
   }
 
-  async generateStream(prompt) {
-    return this._stream(prompt);
+  async generateStream(prompt, schema) {
+    return this._stream(prompt, null, schema);
   }
 
   async chatTokens(messages, alternatives = 1) {
@@ -314,7 +324,7 @@ class BrowserRuntime {
 
   // Pull-based so both Python bridges can await chunks without JS→Python callbacks.
   // With `alternatives`, each chunk is a JSON token record instead of text.
-  async _stream(input, alternatives = null) {
+  async _stream(input, alternatives = null, schema) {
     if (!this.generator) {
       throw new Error("Generator model not initialized. Call init() first.");
     }
@@ -328,7 +338,7 @@ class BrowserRuntime {
       items.push(item);
       wake();
     };
-    const extra = promptApi ? { onChunk: push } : alternatives === null
+    const extra = promptApi ? { onChunk: push, ...this._constraint(schema) } : alternatives === null
       ? {
         streamer: new (await loadTransformers()).TextStreamer(this.generator.tokenizer, {
           skip_prompt: true,
