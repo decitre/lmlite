@@ -8,6 +8,7 @@ import urllib.request
 
 import lab
 import pytest
+from kernels import start_chrome
 from playwright.sync_api import sync_playwright
 
 pytestmark = pytest.mark.browser
@@ -18,13 +19,26 @@ CATS_URL = "https://huggingface.co/datasets/Xenova/transformers.js-docs/resolve/
 BROWSERS = ["chromium", "firefox"]  # Firefox is the reporter's browser; Safari is not covered
 
 
-def in_lab(xeus_site, notebook, action=None, args=(), permissions=(), browser_name="chromium", init_script=None):
+def in_lab(
+    xeus_site,
+    notebook,
+    action=None,
+    args=(),
+    permissions=(),
+    browser_name="chromium",
+    init_script=None,
+    chrome_profile=None,
+):
     """Open `notebook`, run `action(page)` (default: run all cells), wait for the cells, return what they show.
 
     `args` are Chromium flags, and `permissions` are granted in Chromium; Firefox gets a fake microphone by its prefs.
-    `init_script` runs in every page before its own scripts (not in the kernel's Web Worker)."""
+    `init_script` runs in every page before its own scripts (not in the kernel's Web Worker). `chrome_profile` runs in the
+    installed Chrome on that profile (`kernels.start_chrome`), with `args` as its flags."""
     with sync_playwright() as playwright:
-        if browser_name == "firefox":
+        chrome = None
+        if chrome_profile:
+            chrome, browser = start_chrome(playwright, chrome_profile, args)
+        elif browser_name == "firefox":
             browser = playwright.firefox.launch(firefox_user_prefs=FIREFOX_PREFS)
         else:
             browser = playwright.chromium.launch(args=list(args))
@@ -32,9 +46,13 @@ def in_lab(xeus_site, notebook, action=None, args=(), permissions=(), browser_na
             # JupyterLite's service worker answers every cross-origin GET itself with fetch(request), and in Playwright's
             # Firefox build that never completes for a kernel's model downloads (the same fetch works with service
             # workers blocked, and in Chromium). Block it there to test the rest of Firefox.
-            context = browser.new_context(
-                viewport={"width": 1400, "height": 1000},
-                **({"service_workers": "block"} if browser_name == "firefox" else {}),
+            context = (
+                browser
+                if chrome
+                else browser.new_context(
+                    viewport={"width": 1400, "height": 1000},
+                    **({"service_workers": "block"} if browser_name == "firefox" else {}),
+                )
             )
             if permissions and browser_name == "chromium":
                 context.grant_permissions(list(permissions))
@@ -42,6 +60,7 @@ def in_lab(xeus_site, notebook, action=None, args=(), permissions=(), browser_na
                 context.add_init_script(init_script)
             page = context.new_page()
             page.set_default_timeout(lab.TIMEOUT)
+            page.set_viewport_size({"width": 1400, "height": 1000})
             page.on("console", lambda message: lab.console.append(f"{message.type}: {message.text[:200]}"))
             page.on("pageerror", lambda error: lab.console.append(f"pageerror: {str(error)[:200]}"))
             lab.console.clear()
@@ -50,7 +69,11 @@ def in_lab(xeus_site, notebook, action=None, args=(), permissions=(), browser_na
             lab.wait_for_all_cells(page)
             return lab.outputs(page)
         finally:
-            browser.close()
+            if chrome:
+                chrome.terminate()
+                chrome.wait(timeout=30)
+            else:
+                browser.close()
 
 
 @pytest.mark.parametrize("browser_name", BROWSERS)

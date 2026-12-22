@@ -172,7 +172,7 @@ class TextGenerator(Session):
             generator_model: A Hugging Face model ID such as ``"HuggingFaceTB/SmolLM2-360M-Instruct"``, or a short name,
                 which gets the default ``Xenova/`` namespace.
             backend: ``"wasm"`` (the default) or ``"webgpu"``; ``"native"`` runs onnxruntime outside a browser
-                (``pip install 'lmlite[native]'``); ``"prompt-api"`` uses Gemini Nano through Chrome's built-in
+                (``pip install 'lmlite[native]'``); ``"chrome-prompt-api"`` uses Gemini Nano through Chrome's built-in
                 Prompt API (Chrome only; ``generator_model`` can be any label). The browser downloads the model, which
                 needs a user gesture such as a click on the widget that ``create()`` displays (the kernel runs in a worker with no
                 Prompt API, so the widget runs the model on the page; keep it on screen and install ``lmlite[audio]`` for anywidget). It has no ``max_new_tokens`` and no ``chat_tokens()``.

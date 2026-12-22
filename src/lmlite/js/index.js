@@ -84,7 +84,7 @@ class BrowserRuntime {
       }
     };
     report('', 'initializing');
-    if (this.backend === 'prompt-api') {  // generation only, no Transformers.js
+    if (this.backend === 'chrome-prompt-api') {  // generation only, no Transformers.js
       await initPromptApi(this, report);
       report('', 'ready');
       return;
@@ -185,7 +185,7 @@ class BrowserRuntime {
     const generation = this._generation = { stopping_criteria: null, cancelled: false };
     const run = (async () => {
       try {
-        generation.stopping_criteria = this.backend === 'prompt-api' ? new PromptApiStop()
+        generation.stopping_criteria = this.backend === 'chrome-prompt-api' ? new PromptApiStop()
           : new (await loadTransformers()).InterruptableStoppingCriteria();
         if (generation.cancelled) {
           generation.stopping_criteria.interrupt();
@@ -318,7 +318,7 @@ class BrowserRuntime {
     if (!this.generator) {
       throw new Error("Generator model not initialized. Call init() first.");
     }
-    const promptApi = this.backend === 'prompt-api';
+    const promptApi = this.backend === 'chrome-prompt-api';
     if (promptApi && alternatives !== null) {
       throw new Error("The Prompt API gives no token probabilities: use chat_stream() or generate_stream().");
     }
@@ -375,7 +375,7 @@ class BrowserRuntime {
       return { role: message.role.toLowerCase(), content: message.content };
     });
 
-    if (this.generator.tokenizer?.chat_template || this.backend === 'prompt-api') {
+    if (this.generator.tokenizer?.chat_template || this.backend === 'chrome-prompt-api') {
       // The pipeline applies the tokenizer's template and avoids duplicate special tokens.
       return normalized;
     }

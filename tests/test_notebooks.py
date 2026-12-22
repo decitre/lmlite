@@ -301,7 +301,7 @@ async def test_notebooks_run_in_order_and_dispose_models(path, monkeypatch):
         assert len(namespace["chunks"]) > 1
         assert namespace["task"].result() == ["Example "]
     if path.name == "ch23_gemini-nano.ipynb":
-        assert instances[0].config["backend"] == "prompt-api" and len(prompts) == 0
+        assert instances[0].config["backend"] == "chrome-prompt-api" and len(prompts) == 0
     if path.name == "ch08_token-scores.ipynb":
         assert instances[0].config["do_sample"] is False
         assert namespace["runner_ups"] == [{"text": " alt", "prob": 0.3}] * 2

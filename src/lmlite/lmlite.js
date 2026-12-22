@@ -1517,7 +1517,7 @@
     const model = rt.generatorModel;
     if (!globalThis.LanguageModel) {
       throw new Error(
-        "backend='prompt-api' needs Chrome's built-in Prompt API (LanguageModel), which this browser does not have. Use backend='wasm' or 'webgpu'."
+        "backend='chrome-prompt-api' needs Chrome's built-in Prompt API (LanguageModel), which this browser does not have. Use backend='wasm' or 'webgpu'."
       );
     }
     const availability = await LanguageModel.availability(ENGLISH);
@@ -1540,7 +1540,7 @@
     let runtime = null;
     const handlers = {
       async init({ id, config }) {
-        runtime = createRuntime2({ ...config, backend: "prompt-api" });
+        runtime = createRuntime2({ ...config, backend: "chrome-prompt-api" });
         const api = globalThis.LanguageModel;
         if (api && await api.availability(ENGLISH) !== "available") {
           await askClick();
@@ -1856,7 +1856,7 @@
         }
       };
       report("", "initializing");
-      if (this.backend === "prompt-api") {
+      if (this.backend === "chrome-prompt-api") {
         await initPromptApi(this, report);
         report("", "ready");
         return;
@@ -1941,7 +1941,7 @@
       const generation = this._generation = { stopping_criteria: null, cancelled: false };
       const run = (async () => {
         try {
-          generation.stopping_criteria = this.backend === "prompt-api" ? new PromptApiStop() : new (await loadTransformers()).InterruptableStoppingCriteria();
+          generation.stopping_criteria = this.backend === "chrome-prompt-api" ? new PromptApiStop() : new (await loadTransformers()).InterruptableStoppingCriteria();
           if (generation.cancelled) {
             generation.stopping_criteria.interrupt();
           }
@@ -2058,7 +2058,7 @@
       if (!this.generator) {
         throw new Error("Generator model not initialized. Call init() first.");
       }
-      const promptApi = this.backend === "prompt-api";
+      const promptApi = this.backend === "chrome-prompt-api";
       if (promptApi && alternatives !== null) {
         throw new Error("The Prompt API gives no token probabilities: use chat_stream() or generate_stream().");
       }
@@ -2112,7 +2112,7 @@
         }
         return { role: message.role.toLowerCase(), content: message.content };
       });
-      if (this.generator.tokenizer?.chat_template || this.backend === "prompt-api") {
+      if (this.generator.tokenizer?.chat_template || this.backend === "chrome-prompt-api") {
         return normalized;
       }
       return normalized.map(({ role, content }) => {

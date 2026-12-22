@@ -1,6 +1,6 @@
 import { ENGLISH } from './promptapi.js';
 
-// The page side of backend="prompt-api" in a JupyterLite kernel. The kernel runs in a Web Worker, which has no
+// The page side of backend="chrome-prompt-api" in a JupyterLite kernel. The kernel runs in a Web Worker, which has no
 // LanguageModel, so the widget runs the runtime here on the page and the kernel sends it calls as widget messages.
 //
 // Kernel to page: {op: 'init', id, config} | {op: 'run', id, method, args, stream} | {op: 'cancel'} | {op: 'dispose', id}.
@@ -11,7 +11,7 @@ function attachPromptApiHost({ createRuntime, send, onMessage, askClick }) {
   let runtime = null;
   const handlers = {
     async init({ id, config }) {
-      runtime = createRuntime({ ...config, backend: 'prompt-api' });
+      runtime = createRuntime({ ...config, backend: 'chrome-prompt-api' });
       const api = globalThis.LanguageModel;
       if (api && await api.availability(ENGLISH) !== 'available') {
         await askClick();
