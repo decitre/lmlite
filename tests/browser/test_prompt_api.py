@@ -7,6 +7,7 @@ The kernel runs in a Web Worker that has no LanguageModel, as in Chrome, so this
 through the widget (#263). The real model is not used: a real Chrome with the model downloaded is a manual check."""
 
 import pytest
+from kernels import run_in_pyodide
 from test_lab_notebooks import in_lab
 
 pytestmark = pytest.mark.browser
@@ -34,3 +35,25 @@ def test_the_notebook_chats_and_streams_through_the_page(xeus_site):
     text = "".join(shown["text"])
     assert shown["errors"] == [], f"{shown['errors']}\n{text[-3000:]}"
     assert text.count("Embeddings turn text into numbers.") == 2, text  # chat() and chat_stream()
+
+
+KERNEL_CODE = r"""
+import json
+from lmlite import TextGenerator
+
+llm = await TextGenerator.create(generator_model="gemini-nano", backend="prompt-api", quiet=True)
+answer = await llm.chat([{"role": "user", "content": "Explain embeddings."}])
+chunks = [chunk async for chunk in llm.chat_stream([{"role": "user", "content": "Explain embeddings."}])]
+await llm.dispose()
+print("RESULT" + json.dumps({"backend": llm.backend, "answer": answer, "streamed": "".join(chunks).strip()}))
+"""
+
+
+def test_a_kernel_on_the_page_uses_the_prompt_api_directly(source_server):
+    # Pyodide on the main thread, as the benchmark script runs it: LanguageModel is in its scope, so no widget
+    result = run_in_pyodide(source_server, KERNEL_CODE, init_script=FAKE_LANGUAGE_MODEL)
+    assert result == {
+        "backend": "prompt-api",
+        "answer": "Embeddings turn text into numbers.",
+        "streamed": "Embeddings turn text into numbers.",
+    }

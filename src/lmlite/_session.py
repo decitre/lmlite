@@ -5,6 +5,17 @@ from ._bridge import _js_callable, _js_function, _loading_progress, _native, _ru
 from .models import model_zip_candidates, model_zip_name, resolve_model_id
 
 
+def _kernel_has_prompt_api():
+    """Whether this kernel can call Chrome's ``LanguageModel`` itself: a kernel on the page can, one in a Web Worker
+    (JupyterLite) cannot."""
+    try:
+        import js
+
+        return bool(js.eval("typeof LanguageModel !== 'undefined'"))
+    except Exception:  # no browser, or no js module
+        return False
+
+
 class Session:
     """A loaded set of models in one runtime: the browser's JavaScript runtime, or the native backend."""
 
@@ -212,7 +223,7 @@ class Session:
         progress.bar_format = "{desc}"
         progress.set_description("Initializing browser runtime")
         with _js_callable(report_progress) as callback:
-            if prompt_api:  # Chrome's model lives on the page: a widget runs the runtime there
+            if prompt_api and not _kernel_has_prompt_api():  # a worker kernel: a widget runs the runtime on the page
                 from IPython.display import display
 
                 from .prompt_api import PromptApiHost
