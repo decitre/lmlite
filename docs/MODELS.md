@@ -128,6 +128,29 @@ The WASM pattern holds in other browsers. SmolLM2-135M on WASM takes 4.9 / 1.0 /
 
 On a device with little memory, pass a `dtype` whose file is small: file sizes, not names, tell what fits (see [Memory limits in browsers](explanation/memory-limits.md)).
 
+### Chrome's built-in model
+
+5. Gemini Nano, with `backend="prompt-api"` (Chrome only; `generator_model` is just a label). Chrome downloads and runs it, so lmLite fetches no weights, but it has no `max_new_tokens`, no `do_sample` and no `chat_tokens()`. See [Backends and the bridge](explanation/backends-and-bridge.md#a-fourth-way-chromes-built-in-model).
+
+Three short chat prompts on each model, streamed, in Chrome 159 on an Apple M3 Pro (macOS 26.6), median of the three:
+
+| model | backend | first chunk (s) | answer (s) | characters/s |
+|---|---|---|---|---|
+| SmolLM2-360M-Instruct | WebGPU `q4` | 0.06 | 0.36 | 417 |
+| SmolLM2-360M-Instruct | WASM `q8` | 0.92 | 2.31 | 40 |
+| TinyLlama-1.1B-Chat | WebGPU `q4` | 0.10 | 0.85 | 343 |
+| TinyLlama-1.1B-Chat | WASM `q8` | 1.85 | 11.29 | 26 |
+| Gemini Nano | built-in | 0.21 | 1.89 | 165 |
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="generation-benchmark-dark.png">
+  <img src="generation-benchmark.png" alt="Bar charts of time to first chunk, time to answer and characters per second for SmolLM2-360M and TinyLlama-1.1B on WebGPU and WASM, and Gemini Nano. Gemini Nano is about four times faster than the same models on WASM and about half the speed of WebGPU q4.">
+</picture>
+
+Gemini Nano is about four times faster than the ONNX models on WASM and about half as fast as WebGPU `q4`. Its three answers followed the instructions better than the other models' (a correct definition, a working one-liner, three one-sentence uses); SmolLM2 repeated itself once and TinyLlama over-wrote the one-liner. Judge the quality yourself: the script prints every answer.
+
+Read it with care. It is one machine and one browser, three prompts, and no repeats. The ONNX models were capped at 64 new tokens and Nano has no cap, so the answer time and characters per second favour the capped models a little. Nano loaded in 16 s from Chrome's own copy; the ONNX load times (60 to 190 s) include the download, so they are not comparable. Run it yourself with `scripts/benchmark_generation.py` ([Generation benchmark](DEVELOPMENT.md#generation-benchmark)), and redraw the chart with `uv run scripts/plot_generation_benchmark.py results.json`.
+
 ## Downloading models
 
 The `hf` Pixi task downloads into `models/<namespace>/<model>/`. Without a file list it downloads the whole repository, including every ONNX variant. Pass filenames after `--` to get only what one dtype needs: the configuration, the complete `tokenizer.json` (so no `vocab.json`, `merges.txt` or `special_tokens_map.json`), one ONNX file, and any external `.onnx_data` files the model has. An ONNX file alone is not enough.
