@@ -52,7 +52,13 @@ def run_in_pyodide(
                 channel=channel,
                 headless=False,
                 args=list(args),
-                ignore_default_args=["--disable-component-update"],
+                # Playwright turns off what Chrome's on-device model needs: component updates, background networking and the
+                # field-trial config that enables the Prompt API (availability() says "unavailable" with them).
+                ignore_default_args=[
+                    "--disable-component-update",
+                    "--disable-background-networking",
+                    "--disable-field-trial-config",
+                ],
             )
         else:
             browser = playwright.chromium.launch(args=list(args))

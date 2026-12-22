@@ -2,6 +2,10 @@
 // browser downloads and manages. It stands in for the Transformers.js text-generation pipeline: the same call
 // signature and result shape, so generate(), chat() and the streams work unchanged.
 
+// Chrome asks every request to name its languages (it warns without). shortcut: English only, add a language option
+// when someone needs another.
+const ENGLISH = { expectedInputs: [{ type: 'text', languages: ['en'] }], expectedOutputs: [{ type: 'text', languages: ['en'] }] };
+
 // The part of InterruptableStoppingCriteria the runtime uses, without loading Transformers.js.
 class PromptApiStop {
   interrupted = false;
@@ -22,6 +26,7 @@ function promptApiGenerator(rt) {
       abort.abort();
     }
     const session = await LanguageModel.create({
+      ...ENGLISH,
       temperature: rt.temperature,
       topK: rt.top_k,
       ...(system.length && { initialPrompts: system }),
@@ -54,13 +59,14 @@ async function initPromptApi(rt, report) {
       "Use backend='wasm' or 'webgpu'."
     );
   }
-  const availability = await LanguageModel.availability();
+  const availability = await LanguageModel.availability(ENGLISH);
   if (availability === 'unavailable') {
     throw new Error("Chrome's built-in model is unavailable on this device (see chrome://on-device-internals).");
   }
   report(model, 'loading');
   // Creating a session downloads the model if needed (Chrome asks for a user gesture, such as a click, to start that).
   const session = await LanguageModel.create({
+    ...ENGLISH,
     temperature: rt.temperature,
     topK: rt.top_k,
     monitor: (monitor) => monitor.addEventListener('downloadprogress', ({ loaded }) => report(model, 'progress', 'gemini-nano', loaded, 1)),
@@ -69,4 +75,4 @@ async function initPromptApi(rt, report) {
   rt.generator = promptApiGenerator(rt);
 }
 
-export { PromptApiStop, initPromptApi };
+export { ENGLISH, PromptApiStop, initPromptApi };

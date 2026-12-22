@@ -1471,6 +1471,7 @@
   }
 
   // src/lmlite/js/promptapi.js
+  var ENGLISH = { expectedInputs: [{ type: "text", languages: ["en"] }], expectedOutputs: [{ type: "text", languages: ["en"] }] };
   var PromptApiStop = class {
     interrupted = false;
     interrupt() {
@@ -1488,6 +1489,7 @@
         abort.abort();
       }
       const session = await LanguageModel.create({
+        ...ENGLISH,
         temperature: rt.temperature,
         topK: rt.top_k,
         ...system.length && { initialPrompts: system },
@@ -1518,12 +1520,13 @@
         "backend='prompt-api' needs Chrome's built-in Prompt API (LanguageModel), which this browser does not have. Use backend='wasm' or 'webgpu'."
       );
     }
-    const availability = await LanguageModel.availability();
+    const availability = await LanguageModel.availability(ENGLISH);
     if (availability === "unavailable") {
       throw new Error("Chrome's built-in model is unavailable on this device (see chrome://on-device-internals).");
     }
     report(model, "loading");
     const session = await LanguageModel.create({
+      ...ENGLISH,
       temperature: rt.temperature,
       topK: rt.top_k,
       monitor: (monitor) => monitor.addEventListener("downloadprogress", ({ loaded }) => report(model, "progress", "gemini-nano", loaded, 1))
@@ -1539,7 +1542,7 @@
       async init({ id, config }) {
         runtime = createRuntime2({ ...config, backend: "prompt-api" });
         const api = globalThis.LanguageModel;
-        if (api && await api.availability() !== "available") {
+        if (api && await api.availability(ENGLISH) !== "available") {
           await askClick();
         }
         await runtime.init((model, status, file, loaded, total) => send({ id, progress: { model, status, file, loaded, total } }));
