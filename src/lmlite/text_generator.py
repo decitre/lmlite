@@ -49,7 +49,8 @@ class TextGenerator(Session):
         Args:
             prompt: The text to continue.
             schema: A JSON Schema, as a dict, that the reply must follow. Only for
-                ``backend="chrome-prompt-api"``; validate the reply before you act on it.
+                ``backend="chrome-prompt-api"``; validate the reply before you act on it. The result is then only the
+                reply, never the prompt, whatever ``return_full_text`` is.
 
         Raises:
             ValueError: ``schema`` with another backend.

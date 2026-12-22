@@ -2033,8 +2033,9 @@
     _constraint(schema) {
       return schema ? { responseConstraint: JSON.parse(schema) } : {};
     }
+    // Never with the prompt in front: the result has to parse as JSON.
     generateConstrained(prompt, schema) {
-      return this.generate(prompt, this.return_full_text, this._constraint(schema));
+      return this.generate(prompt, false, this._constraint(schema));
     }
     async chat(messages, schema) {
       const input = this._chatInput(messages);

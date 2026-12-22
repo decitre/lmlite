@@ -101,6 +101,7 @@ describe("backend='chrome-prompt-api'", () => {
       await call();
       expect(options().responseConstraint).toEqual(schema);
     }
+    expect(await llm.generateConstrained('Hello', text)).toBe('Hi there');  // no prompt: the result must parse
     for (const call of [() => llm.chatStream(messages, text), () => llm.generateStream('Hello', text)]) {
       const stream = await call();
       while (await stream.read()) { /* to the end */ }
