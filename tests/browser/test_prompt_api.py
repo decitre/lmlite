@@ -1,7 +1,7 @@
 # Copyright 2026 Emmanuel Decitre
 # SPDX-License-Identifier: Apache-2.0
 
-"""ch23_gemini-nano in the real JupyterLab UI of the xeus-python site, with a fake LanguageModel on the page only.
+"""ch06_gemini-nano in the real JupyterLab UI of the xeus-python site, with a fake LanguageModel on the page only.
 
 The kernel runs in a Web Worker that has no LanguageModel, as in Chrome, so this checks that the calls cross to the page
 through the widget (#263). The real model is not used: a real Chrome with the model downloaded is a manual check."""
@@ -32,7 +32,7 @@ globalThis.LanguageModel = {
 
 
 def test_the_notebook_chats_and_streams_through_the_page(xeus_site):
-    shown = in_lab(xeus_site, "ch23_gemini-nano.ipynb", init_script=FAKE_LANGUAGE_MODEL)
+    shown = in_lab(xeus_site, "ch06_gemini-nano.ipynb", init_script=FAKE_LANGUAGE_MODEL)
 
     text = "".join(shown["text"])
     assert shown["errors"] == [], f"{shown['errors']}\n{text[-3000:]}"
@@ -68,7 +68,7 @@ NANO_ARGS = ["--enable-features=PromptAPIForGeminiNano,OptimizationGuideOnDevice
 
 @pytest.mark.skipif(not NANO_PROFILE, reason="set LMLITE_NANO_PROFILE to a Chrome profile that has Gemini Nano")
 def test_the_notebook_runs_on_real_gemini_nano(xeus_site):
-    shown = in_lab(xeus_site, "ch23_gemini-nano.ipynb", args=NANO_ARGS, chrome_profile=NANO_PROFILE)
+    shown = in_lab(xeus_site, "ch06_gemini-nano.ipynb", args=NANO_ARGS, chrome_profile=NANO_PROFILE)
 
     text = "".join(shown["text"])
     assert shown["errors"] == [], f"{shown['errors']}\n{text[-3000:]}"

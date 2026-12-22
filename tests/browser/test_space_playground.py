@@ -83,7 +83,7 @@ def test_a_notebook_runs_in_lab_cross_origin_isolated(playground, kernel):
             page.on("console", lambda message: lab.console.append(f"{message.type}: {message.text[:200]}"))
             page.on("pageerror", lambda error: lab.console.append(f"pageerror: {str(error)[:200]}"))
             lab.console.clear()
-            lab.open_notebook(page, f"{base}/{kernel}", "ch18_tokenizers.ipynb")
+            lab.open_notebook(page, f"{base}/{kernel}", "ch08_tokenizers.ipynb")
             isolated = page.evaluate("self.crossOriginIsolated")
             lab.run_all(page)
             lab.wait_for_all_cells(page)

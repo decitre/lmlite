@@ -1,7 +1,7 @@
 # Copyright 2026 Emmanuel Decitre
 # SPDX-License-Identifier: Apache-2.0
 
-"""ch22_multimodal-agent in the real JupyterLab UI: ask by voice, get an answer, cancel (needs network, ~1 GB of models)."""
+"""ch23_multimodal-agent in the real JupyterLab UI: ask by voice, get an answer, cancel (needs network, ~1 GB of models)."""
 
 import lab
 import pytest
@@ -30,7 +30,7 @@ def test_agent_notebook_answers_a_recorded_question_and_cancels(xeus_site, brows
 
     shown = in_lab(
         xeus_site,
-        "ch22_multimodal-agent.ipynb",
+        "ch23_multimodal-agent.ipynb",
         ask_then_cancel,
         FAKE_MICROPHONE,
         ["microphone", "camera"],

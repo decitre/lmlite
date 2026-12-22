@@ -47,7 +47,7 @@ Not measured: kernel start-up time, site size and the kernel's own memory use.
 ## Browsers tested
 
 - **Chromium and Firefox:** the notebooks for images, speech and the microphone run in the real JupyterLab UI with xeus-python (`lab-smoke`, with Playwright's browsers; see [DEVELOPMENT.md](DEVELOPMENT.md)). A user report adds stock Firefox 159 on an Apple-silicon Mac: model downloads, text to speech and the text-to-image recipe on WebGPU worked.
-- **Safari:** Playwright's WebKit is tested for cross-origin isolation (see [cross-origin isolation](explanation/cross-origin-isolation.md)); `ch14_image-outputs.ipynb` and the camera app were run by hand in Safari 26.6 on a Mac, and the Lab on an iPad, see the next section.
+- **Safari:** Playwright's WebKit is tested for cross-origin isolation (see [cross-origin isolation](explanation/cross-origin-isolation.md)); `ch16_image-outputs.ipynb` and the camera app were run by hand in Safari 26.6 on a Mac, and the Lab on an iPad, see the next section.
 - **WebGPU:** needs a hardware adapter. Headless Chromium uses a software adapter without float16 shaders, which is enough for small models but not for the text-to-image recipe.
 
 ### Observed on real devices

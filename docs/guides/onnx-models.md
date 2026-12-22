@@ -21,7 +21,7 @@ await model.dispose()
 - **Browser files:** a path is read in Python and sent as bytes; a URL is fetched by the browser and kept in the Cache API (`cache=False` turns that off) until `clear_cache()`. `cached_models()` lists it with a `model_id` of `None`; the cache widget does not. `model_info()["cache_status"]` is `"cached"`, `"downloaded"` or `None`. `sha256="..."` requires a hash: a mismatch raises, and a stale cached copy is dropped and fetched again. External data files are not supported, and the whole file must fit in browser memory.
 - **Hosted IDs:** a `namespace/model` ID not ending in `.onnx` is hosted: list it in `files/models/manifest.json` (or the manifest at `hosted_models_url=`) and put the file at `files/models/<id>/model.onnx`. Outside a browser, give a path or URL.
 - **float16** works. On WebGPU it needs an adapter with `shader-f16`, or the run fails; WASM has no such requirement. Headless Chromium has a software adapter without float16 unless you pass the flags that select the GPU.
-- **A large example:** [`ch20_text-to-image.ipynb`](https://github.com/decitre/lmlite/blob/main/notebooks/ch20_text-to-image.ipynb) runs three float16 models (a 1.7 GB UNet among them); the numbers and limits are in [the explanation](../explanation/text-to-image.md).
+- **A large example:** [`ch21_text-to-image.ipynb`](https://github.com/decitre/lmlite/blob/main/notebooks/ch21_text-to-image.ipynb) runs three float16 models (a 1.7 GB UNet among them); the numbers and limits are in [the explanation](../explanation/text-to-image.md).
 
 ## A static embedding model: POTION
 

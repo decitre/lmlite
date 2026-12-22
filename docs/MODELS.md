@@ -80,7 +80,7 @@ Each task was run with the model below, in a real browser, by the opt-in test in
 
 | Model | What it is | Licence | Where |
 |-------|-----------|---------|-------|
-| [UltraFace `version-RFB-320.onnx`](https://github.com/Linzaer/Ultra-Light-Fast-Generic-Face-Detector-1MB) | 1.2 MB face detector, `(1, 3, 240, 320)` float32 in, scores and boxes out | MIT | `ch19_onnx-models.ipynb`, `onnx-notebook-smoke` |
+| [UltraFace `version-RFB-320.onnx`](https://github.com/Linzaer/Ultra-Light-Fast-Generic-Face-Detector-1MB) | 1.2 MB face detector, `(1, 3, 240, 320)` float32 in, scores and boxes out | MIT | `ch20_onnx-models.ipynb`, `onnx-notebook-smoke` |
 | [`minishlab/potion-base-8M`](https://huggingface.co/minishlab/potion-base-8M) `onnx/model.onnx` | 30 MB static embedding model: token ids and offsets in, 256-number unit vectors out | MIT | [the guide](guides/onnx-models.md#a-static-embedding-model-potion); by hand, not in a test |
 | `tests/fixtures/onnx/scale_add.onnx` and `scale_add_fp16.onnx` | 150-byte `y = x * 2 + b` models, dynamic batch | repository licence | `onnx-smoke`, `xeus-onnx-smoke` |
 
@@ -90,7 +90,7 @@ To host a bare model with a site, put it at `files/models/<namespace>/<model>/mo
 
 ## Text to image: a recipe, not a pipeline task
 
-Transformers.js has no text-to-image task, so `pipeline()` has none either. [`ch20_text-to-image.ipynb`](https://github.com/decitre/lmlite/blob/main/notebooks/ch20_text-to-image.ipynb) runs SD-Turbo with `OnnxModel` on a hardware GPU. The model is licensed for non-commercial research only. The measurements, the licence and why this stays a recipe are in [Text to image: a recipe, not a pipeline task](explanation/text-to-image.md).
+Transformers.js has no text-to-image task, so `pipeline()` has none either. [`ch21_text-to-image.ipynb`](https://github.com/decitre/lmlite/blob/main/notebooks/ch21_text-to-image.ipynb) runs SD-Turbo with `OnnxModel` on a hardware GPU. The model is licensed for non-commercial research only. The measurements, the licence and why this stays a recipe are in [Text to image: a recipe, not a pipeline task](explanation/text-to-image.md).
 
 ## Text generation (for `TextGenerator.create(generator_model=...)`)
 
