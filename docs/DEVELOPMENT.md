@@ -121,7 +121,7 @@ The site build also writes `vendor/transformers/version.txt`, a hash of the vend
 
 ### Generation benchmark
 
-`scripts/benchmark_generation.py` streams three short prompts through SmolLM2-360M and TinyLlama-1.1B (WebGPU `q4`, WASM `q8`) and prints a Markdown table of load time, time to first chunk, answer time and characters per second, plus the answers to compare by eye. It is not a test. `pixi run python scripts/benchmark_generation.py --only "360M-Instruct wasm"` runs one row in the bundled Chromium. With `--user-data-dir DIR` it runs every row in the installed Chrome and adds Gemini Nano (`backend="prompt-api"`, #257): `DIR` must be a dedicated Chrome profile whose built-in model is already downloaded (Chrome asks for a click to start that). Gemini Nano is not checked in a real Chrome yet, so the Prompt API flags the script passes may need changing.
+`scripts/benchmark_generation.py` streams three short prompts through SmolLM2-360M and TinyLlama-1.1B (WebGPU `q4`, WASM `q8`) and prints a Markdown table of load time, time to first chunk, answer time and characters per second, plus the answers to compare by eye. It is not a test. `pixi run python scripts/benchmark_generation.py --only "360M-Instruct wasm"` runs one row in the bundled Chromium. With `--user-data-dir DIR` it runs every row in the installed Chrome and adds Gemini Nano (`backend="prompt-api"`): `DIR` must be a dedicated Chrome profile whose built-in model is already downloaded (Chrome asks for a click to start that). Gemini Nano is not checked in a real Chrome yet, so the Prompt API flags the script passes may need changing.
 
 ## The camera app as a Hugging Face Space (pilot, #86)
 
