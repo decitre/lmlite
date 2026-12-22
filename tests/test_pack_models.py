@@ -421,3 +421,36 @@ def test_package_cli_entry_point():
 
     assert entry.group == "console_scripts"
     assert entry.load() is model_assets.main
+
+
+def test_bad_sources_and_outputs_are_refused(tmp_path):
+
+    with pytest.raises(NotADirectoryError):
+        model_assets.discover_models(tmp_path / "nope")
+    with pytest.raises(NotADirectoryError):
+        model_assets.model_files(tmp_path / "nope")
+    with pytest.raises(ValueError, match="no models found"):
+        model_assets.discover_models(tmp_path)
+    model = tmp_path / "ns/model"
+    model.mkdir(parents=True)
+    (model / "weights.bin").write_bytes(b"x")
+    with pytest.raises(ValueError, match="missing config.json"):
+        model_assets.model_files(model)
+    (model / "config.json").write_text("{}")
+    with pytest.raises(ValueError, match="no ONNX weights"):
+        model_assets.model_files(model)
+    (model / "model.onnx").write_bytes(b"x")
+    with pytest.raises(ValueError, match="outside the model source"):
+        model_assets.host_models(tmp_path, tmp_path / "out")
+    with pytest.raises(ValueError, match="models not found"):
+        model_assets.host_models(tmp_path, tmp_path.parent / "out", selected={"ns/other": None})
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [["--format", "zip", "--dtype", "q8"], ["--model", "ns/model:q3"]],
+)
+def test_the_command_line_refuses_bad_options(tmp_path, arguments):
+
+    with pytest.raises(SystemExit):
+        model_assets.main(["--source-dir", str(tmp_path), "--output-dir", str(tmp_path / "out"), *arguments])
