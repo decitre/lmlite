@@ -98,4 +98,21 @@ describe("backend='prompt-api'", () => {
     await llm.cancel();
     expect(await stream.read()).toBe('');
   });
+
+  it('returns nothing when it was interrupted before the call', async () => {
+    stubLanguageModel();
+    const llm = await load();
+    const result = await llm.generator('Hello', { return_full_text: false, stopping_criteria: { interrupted: true } });
+    expect(result).toEqual([{ generated_text: '' }]);
+  });
+
+  it('passes on an error that is not a cancellation', async () => {
+    const { LanguageModel } = stubLanguageModel();
+    const llm = await load();
+    LanguageModel.create.mockResolvedValueOnce({
+      destroy: vi.fn(),
+      promptStreaming: () => { throw new Error('model crashed'); },
+    });
+    await expect(llm.generate('Hello')).rejects.toThrow(/model crashed/);
+  });
 });
