@@ -1,6 +1,6 @@
 # Text to image: a recipe, not a pipeline task
 
-Transformers.js 4.3.2 has no text-to-image task. [`ch20_text-to-image.ipynb`](https://github.com/decitre/lmlite/blob/main/notebooks/ch20_text-to-image.ipynb) runs a diffusion model with `OnnxModel` instead: the CLIP tokenizer through `tokenizer()`, three ONNX models on WebGPU, and the scheduler in NumPy.
+Transformers.js 4.3.2 has no text-to-image task. [`ch21_text-to-image.ipynb`](https://github.com/decitre/lmlite/blob/main/notebooks/ch21_text-to-image.ipynb) runs a diffusion model with `OnnxModel` instead: the CLIP tokenizer through `tokenizer()`, three ONNX models on WebGPU, and the scheduler in NumPy.
 
 | Model | Licence | Files |
 |-------|---------|-------|

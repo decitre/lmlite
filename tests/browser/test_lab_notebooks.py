@@ -78,7 +78,7 @@ def in_lab(
 
 @pytest.mark.parametrize("browser_name", BROWSERS)
 def test_image_outputs_notebook_shows_its_images(xeus_site, browser_name):
-    shown = in_lab(xeus_site, "ch14_image-outputs.ipynb", browser_name=browser_name)
+    shown = in_lab(xeus_site, "ch16_image-outputs.ipynb", browser_name=browser_name)
 
     assert shown["errors"] == []
     loaded = [image for image in shown["images"] if image["width"] > 0]
@@ -92,7 +92,7 @@ def test_image_outputs_notebook_shows_its_images(xeus_site, browser_name):
 
 @pytest.mark.parametrize("browser_name", BROWSERS)
 def test_speech_notebook_shows_audio_players_that_decode(xeus_site, browser_name):
-    shown = in_lab(xeus_site, "ch16_speech.ipynb", browser_name=browser_name)
+    shown = in_lab(xeus_site, "ch18_speech.ipynb", browser_name=browser_name)
 
     assert shown["errors"] == []
     # the sentence, then one player per mapped sentence
@@ -115,7 +115,7 @@ def test_microphone_notebook_records_in_the_widget_and_transcribes(xeus_site, br
             page.get_by_role("button", name="Record again", exact=True).first.wait_for()
 
     shown = in_lab(
-        xeus_site, "ch17_microphone.ipynb", record_when_the_widgets_show, FAKE_MICROPHONE, ["microphone"], browser_name
+        xeus_site, "ch19_microphone.ipynb", record_when_the_widgets_show, FAKE_MICROPHONE, ["microphone"], browser_name
     )
 
     assert shown["errors"] == []
@@ -146,7 +146,7 @@ def test_camera_notebook_takes_a_photo_in_the_widget_and_detects_objects(xeus_si
 
     shown = in_lab(
         xeus_site,
-        "ch15_camera.ipynb",
+        "ch17_camera.ipynb",
         take_a_photo_when_the_widget_shows,
         [*FAKE_MICROPHONE, f"--use-file-for-fake-video-capture={cats}"],
         ["camera"],
