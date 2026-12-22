@@ -1,7 +1,7 @@
 # Copyright 2026 Emmanuel Decitre
 # SPDX-License-Identifier: Apache-2.0
 
-"""backend="prompt-api": the kernel's side of the widget, with the page replaced by a function that answers messages."""
+"""backend="chrome-prompt-api": the kernel's side of the widget, with the page replaced by a function that answers messages."""
 
 import asyncio
 import json
@@ -133,8 +133,8 @@ async def test_text_generator_create_chats_through_the_widget(monkeypatch):
         self._page = FakePage(self, monkeypatch)
 
     monkeypatch.setattr(PromptApiHost, "__init__", init)
-    llm = await TextGenerator.create(generator_model="gemini-nano", backend="prompt-api", quiet=True)
-    assert shown == [llm.js] and llm.backend == "prompt-api" and llm.backend_fallback_reason is None
+    llm = await TextGenerator.create(generator_model="gemini-nano", backend="chrome-prompt-api", quiet=True)
+    assert shown == [llm.js] and llm.backend == "chrome-prompt-api" and llm.backend_fallback_reason is None
     assert await llm.chat([{"role": "user", "content": "Hello"}]) == 'chat: [{"role": "user", "content": "Hello"}]'
     assert [chunk async for chunk in llm.chat_stream([{"role": "user", "content": "Hello"}])] == ["Hi", " there"]
     await llm.dispose()

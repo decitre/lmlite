@@ -130,7 +130,7 @@ On a device with little memory, pass a `dtype` whose file is small: file sizes, 
 
 ### Chrome's built-in model
 
-5. Gemini Nano, with `backend="prompt-api"` (Chrome only; `generator_model` is just a label). Chrome downloads and runs it, so lmLite fetches no weights, but it has no `max_new_tokens`, no `do_sample` and no `chat_tokens()`. See [Backends and the bridge](explanation/backends-and-bridge.md#a-fourth-way-chromes-built-in-model).
+5. Gemini Nano, with `backend="chrome-prompt-api"` (Chrome only; `generator_model` is just a label). Chrome downloads and runs it, so lmLite fetches no weights, but it has no `max_new_tokens`, no `do_sample` and no `chat_tokens()`. See [Backends and the bridge](explanation/backends-and-bridge.md#a-fourth-way-chromes-built-in-model).
 
 Three short chat prompts on each model, streamed, in Chrome 159 on an Apple M3 Pro (macOS 26.6), median of the three:
 

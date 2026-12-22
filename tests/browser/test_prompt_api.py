@@ -41,7 +41,7 @@ KERNEL_CODE = r"""
 import json
 from lmlite import TextGenerator
 
-llm = await TextGenerator.create(generator_model="gemini-nano", backend="prompt-api", quiet=True)
+llm = await TextGenerator.create(generator_model="gemini-nano", backend="chrome-prompt-api", quiet=True)
 answer = await llm.chat([{"role": "user", "content": "Explain embeddings."}])
 chunks = [chunk async for chunk in llm.chat_stream([{"role": "user", "content": "Explain embeddings."}])]
 await llm.dispose()
@@ -53,7 +53,7 @@ def test_a_kernel_on_the_page_uses_the_prompt_api_directly(source_server):
     # Pyodide on the main thread, as the benchmark script runs it: LanguageModel is in its scope, so no widget
     result = run_in_pyodide(source_server, KERNEL_CODE, init_script=FAKE_LANGUAGE_MODEL)
     assert result == {
-        "backend": "prompt-api",
+        "backend": "chrome-prompt-api",
         "answer": "Embeddings turn text into numbers.",
         "streamed": "Embeddings turn text into numbers.",
     }

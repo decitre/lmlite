@@ -91,7 +91,7 @@ class Session:
 
         # Auto-detect local zip and inject files directly into the browser Cache API.
         # This avoids any filesystem extraction: bytes flow zip → memory → Cache API.
-        prompt_api = config.get("backend") == "prompt-api"  # Chrome's built-in model: no files to find or export
+        prompt_api = config.get("backend") == "chrome-prompt-api"  # Chrome's built-in model: no files to find or export
         if not native and not prompt_api and config.get("auto_detect_local", True):
             models_to_detect = []
             for model_name in (

@@ -1,4 +1,4 @@
-// backend="prompt-api": Gemini Nano through Chrome's built-in Prompt API (globalThis.LanguageModel), which the
+// backend="chrome-prompt-api": Gemini Nano through Chrome's built-in Prompt API (globalThis.LanguageModel), which the
 // browser downloads and manages. It stands in for the Transformers.js text-generation pipeline: the same call
 // signature and result shape, so generate(), chat() and the streams work unchanged.
 
@@ -55,7 +55,7 @@ async function initPromptApi(rt, report) {
   const model = rt.generatorModel;
   if (!globalThis.LanguageModel) {
     throw new Error(
-      "backend='prompt-api' needs Chrome's built-in Prompt API (LanguageModel), which this browser does not have. " +
+      "backend='chrome-prompt-api' needs Chrome's built-in Prompt API (LanguageModel), which this browser does not have. " +
       "Use backend='wasm' or 'webgpu'."
     );
   }

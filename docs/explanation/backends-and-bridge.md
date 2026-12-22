@@ -10,14 +10,14 @@ The fastest generation dtype depends on the backend: `q4` on WebGPU, `fp16` (or 
 
 ## A fourth way: Chrome's built-in model
 
-`backend="prompt-api"` (Chrome only, text generation only) hands the prompt to Gemini Nano, which the browser downloads and runs itself. Only the first step differs from the ONNX path:
+`backend="chrome-prompt-api"` (Chrome only, text generation only) hands the prompt to Gemini Nano, which the browser downloads and runs itself. Only the first step differs from the ONNX path:
 
 ```
 TextGenerator.generate / chat / chat_stream
                     │
         BrowserRuntime (JavaScript)
           ┌─────────┴───────────────────────┐
-  backend="wasm" or "webgpu"        backend="prompt-api"
+  backend="wasm" or "webgpu"        backend="chrome-prompt-api"
           │                                 │
   Transformers.js pipeline          LanguageModel (Chrome)
   ONNX files from the Hub,          Gemini Nano, downloaded
@@ -26,7 +26,7 @@ TextGenerator.generate / chat / chat_stream
   onnxruntime-web                   Chrome's on-device runtime
 ```
 
-| | ONNX pipeline (`wasm`, `webgpu`) | `prompt-api` |
+| | ONNX pipeline (`wasm`, `webgpu`) | `chrome-prompt-api` |
 |---|---|---|
 | Model | any text-generation ONNX model you name | Gemini Nano only; the version is Chrome's choice |
 | Download | files in lmLite's cache, which you can export | one model for the whole browser, started by a click |

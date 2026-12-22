@@ -43,7 +43,7 @@ ROWS = [
     ),
     ("TinyLlama-1.1B-Chat", {"generator_model": "Xenova/TinyLlama-1.1B-Chat-v1.0", "backend": "webgpu", "dtype": "q4"}),
     ("TinyLlama-1.1B-Chat", {"generator_model": "Xenova/TinyLlama-1.1B-Chat-v1.0", "backend": "wasm", "dtype": "q8"}),
-    ("Gemini Nano", {"generator_model": "gemini-nano", "backend": "prompt-api"}),
+    ("Gemini Nano", {"generator_model": "gemini-nano", "backend": "chrome-prompt-api"}),
 ]
 PROMPT_API_ARGS = ["--enable-features=PromptAPIForGeminiNano,OptimizationGuideOnDeviceModel:BypassPerfRequirement"]
 
@@ -123,7 +123,7 @@ def main():
 
     results = []
     for label, row in ROWS:
-        if row["backend"] == "prompt-api" and not options.user_data_dir:
+        if row["backend"] == "chrome-prompt-api" and not options.user_data_dir:
             continue
         if options.only and options.only.lower() not in f"{label} {row['backend']}".lower():
             continue

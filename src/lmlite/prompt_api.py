@@ -1,7 +1,7 @@
 # Copyright 2026 Emmanuel Decitre
 # SPDX-License-Identifier: Apache-2.0
 
-"""``backend="prompt-api"``: Gemini Nano, through Chrome's built-in Prompt API, in a JupyterLite notebook.
+"""``backend="chrome-prompt-api"``: Gemini Nano, through Chrome's built-in Prompt API, in a JupyterLite notebook.
 
 Kernels run in a Web Worker, which has no ``LanguageModel``, so a widget runs the runtime on the page (like the
 microphone widget) and this module sends it each call as a widget message. Imported by ``TextGenerator.create()`` when
@@ -58,7 +58,7 @@ export default {
 """
 
 NO_PAGE = (
-    "The page did not answer. backend='prompt-api' runs on the page through a widget: it must be shown (it is "
+    "The page did not answer. backend='chrome-prompt-api' runs on the page through a widget: it must be shown (it is "
     "displayed by create()), in Chrome, and not closed or reloaded."
 )
 
@@ -105,7 +105,7 @@ class PromptApiHost(anywidget.AnyWidget):
 
     _esm = _ESM
     runtime = traitlets.Unicode().tag(sync=True)
-    backend = "prompt-api"
+    backend = "chrome-prompt-api"
     fallbackReason = None  # there is no other backend to fall back from
 
     def __init__(self, **kwargs):

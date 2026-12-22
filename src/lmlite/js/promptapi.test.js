@@ -33,12 +33,12 @@ function stubLanguageModel(chunks = ['Hi', ' there']) {
 }
 
 async function load(config = {}) {
-  const llm = new BrowserRuntime({ generator_model: 'gemini-nano', backend: 'prompt-api', ...config });
+  const llm = new BrowserRuntime({ generator_model: 'gemini-nano', backend: 'chrome-prompt-api', ...config });
   await llm.init();
   return llm;
 }
 
-describe("backend='prompt-api'", () => {
+describe("backend='chrome-prompt-api'", () => {
   it('fails clearly in a browser without the Prompt API', async () => {
     vi.stubGlobal('LanguageModel', undefined);
     await expect(load()).rejects.toThrow(/built-in Prompt API/);
@@ -59,7 +59,7 @@ describe("backend='prompt-api'", () => {
       return { destroy() {} };
     });
     const report = vi.fn();
-    await new BrowserRuntime({ generator_model: 'gemini-nano', backend: 'prompt-api' }).init(report);
+    await new BrowserRuntime({ generator_model: 'gemini-nano', backend: 'chrome-prompt-api' }).init(report);
     expect(report).toHaveBeenCalledWith('gemini-nano', 'progress', 'gemini-nano', 0.5, 1);
     expect(report).toHaveBeenLastCalledWith('', 'ready', '', 0, 0);
   });
