@@ -130,7 +130,10 @@ def main():
             continue
         args = webgpu_args(row["backend"]) + (PROMPT_API_ARGS if options.user_data_dir else [])
         print(f"running {label} on {row['backend']} ...", file=sys.stderr)
-        results.append((label, row, measure(url, row, args, browser)))
+        try:
+            results.append((label, row, measure(url, row, args, browser)))
+        except Exception as error:  # keep the other rows: a model that cannot run here is not a reason to lose them
+            print(f"FAILED {label} on {row['backend']}: {str(error)[-600:]}", file=sys.stderr)
     server.shutdown()
     if options.json:
         rows = [

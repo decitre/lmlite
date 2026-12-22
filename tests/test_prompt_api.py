@@ -138,3 +138,18 @@ async def test_text_generator_create_chats_through_the_widget(monkeypatch):
     assert await llm.chat([{"role": "user", "content": "Hello"}]) == 'chat: [{"role": "user", "content": "Hello"}]'
     assert [chunk async for chunk in llm.chat_stream([{"role": "user", "content": "Hello"}])] == ["Hi", " there"]
     await llm.dispose()
+
+
+def test_a_kernel_calls_the_prompt_api_itself_only_when_it_can_see_it(monkeypatch):
+    import sys
+    import types
+
+    from lmlite._session import _kernel_has_prompt_api
+
+    monkeypatch.setitem(sys.modules, "js", None)  # no browser: the import fails
+    assert _kernel_has_prompt_api() is False
+    for visible in (True, False):
+        fake = types.ModuleType("js")
+        fake.eval = lambda source, visible=visible: visible and "LanguageModel" in source
+        monkeypatch.setitem(sys.modules, "js", fake)
+        assert _kernel_has_prompt_api() is visible
