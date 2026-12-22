@@ -1470,6 +1470,68 @@
     }
   }
 
+  // src/lmlite/js/promptapi.js
+  var PromptApiStop = class {
+    interrupted = false;
+    interrupt() {
+      this.interrupted = true;
+      this.onInterrupt?.();
+    }
+  };
+  function promptApiGenerator(rt) {
+    return Object.assign(async (input, { return_full_text, stopping_criteria, onChunk }) => {
+      const messages = typeof input === "string" ? [{ role: "user", content: input }] : input;
+      const system = messages[0].role === "system" ? messages.slice(0, 1) : [];
+      const abort = new AbortController();
+      stopping_criteria.onInterrupt = () => abort.abort();
+      if (stopping_criteria.interrupted) {
+        abort.abort();
+      }
+      const session = await LanguageModel.create({
+        temperature: rt.temperature,
+        topK: rt.top_k,
+        ...system.length && { initialPrompts: system },
+        signal: abort.signal
+      });
+      let text = "";
+      try {
+        for await (const chunk of session.promptStreaming(messages.slice(system.length), { signal: abort.signal })) {
+          text += chunk;
+          onChunk?.(chunk);
+        }
+      } catch (error) {
+        if (!abort.signal.aborted) {
+          throw error;
+        }
+      } finally {
+        session.destroy();
+      }
+      const generated = Array.isArray(input) ? [...input, { role: "assistant", content: text }] : (return_full_text ? input : "") + text;
+      return [{ generated_text: generated }];
+    }, { dispose: async () => {
+    } });
+  }
+  async function initPromptApi(rt, report) {
+    const model = rt.generatorModel;
+    if (!globalThis.LanguageModel) {
+      throw new Error(
+        "backend='prompt-api' needs Chrome's built-in Prompt API (LanguageModel), which this browser does not have. Use backend='wasm' or 'webgpu'."
+      );
+    }
+    const availability = await LanguageModel.availability();
+    if (availability === "unavailable") {
+      throw new Error("Chrome's built-in model is unavailable on this device (see chrome://on-device-internals).");
+    }
+    report(model, "loading");
+    const session = await LanguageModel.create({
+      temperature: rt.temperature,
+      topK: rt.top_k,
+      monitor: (monitor) => monitor.addEventListener("downloadprogress", ({ loaded }) => report(model, "progress", "gemini-nano", loaded, 1))
+    });
+    session.destroy();
+    rt.generator = promptApiGenerator(rt);
+  }
+
   // src/lmlite/js/task.js
   var Task = class {
     constructor(rt) {
@@ -1751,6 +1813,11 @@
         }
       };
       report("", "initializing");
+      if (this.backend === "prompt-api") {
+        await initPromptApi(this, report);
+        report("", "ready");
+        return;
+      }
       const { pipeline, env } = await loadTransformers();
       if (!["wasm", "webgpu"].includes(this.backend)) {
         throw new Error(
@@ -1831,8 +1898,7 @@
       const generation = this._generation = { stopping_criteria: null, cancelled: false };
       const run = (async () => {
         try {
-          const { InterruptableStoppingCriteria } = await loadTransformers();
-          generation.stopping_criteria = new InterruptableStoppingCriteria();
+          generation.stopping_criteria = this.backend === "prompt-api" ? new PromptApiStop() : new (await loadTransformers()).InterruptableStoppingCriteria();
           if (generation.cancelled) {
             generation.stopping_criteria.interrupt();
           }
@@ -1949,7 +2015,10 @@
       if (!this.generator) {
         throw new Error("Generator model not initialized. Call init() first.");
       }
-      const { TextStreamer } = await loadTransformers();
+      const promptApi = this.backend === "prompt-api";
+      if (promptApi && alternatives !== null) {
+        throw new Error("The Prompt API gives no token probabilities: use chat_stream() or generate_stream().");
+      }
       const items = [];
       let wake = () => {
       };
@@ -1957,8 +2026,8 @@
         items.push(item);
         wake();
       };
-      const extra = alternatives === null ? {
-        streamer: new TextStreamer(this.generator.tokenizer, {
+      const extra = promptApi ? { onChunk: push } : alternatives === null ? {
+        streamer: new (await loadTransformers()).TextStreamer(this.generator.tokenizer, {
           skip_prompt: true,
           skip_special_tokens: true,
           callback_function: push
@@ -2000,7 +2069,7 @@
         }
         return { role: message.role.toLowerCase(), content: message.content };
       });
-      if (this.generator.tokenizer?.chat_template) {
+      if (this.generator.tokenizer?.chat_template || this.backend === "prompt-api") {
         return normalized;
       }
       return normalized.map(({ role, content }) => {

@@ -14,6 +14,7 @@ import { exportModelFiles, exportViaPython } from './export.js';
 import { Classification } from './classification.js';
 import { Embedding } from './embedding.js';
 import { initGenerator, initTask } from './loaders.js';
+import { PromptApiStop, initPromptApi } from './promptapi.js';
 import { Task } from './task.js';
 import { loadTokenizer } from './tokenizer.js';
 import { tokenRecorder, yieldBeforeEachStep } from './tokens.js';
@@ -82,6 +83,11 @@ class BrowserRuntime {
       }
     };
     report('', 'initializing');
+    if (this.backend === 'prompt-api') {  // generation only, no Transformers.js
+      await initPromptApi(this, report);
+      report('', 'ready');
+      return;
+    }
     const { pipeline, env } = await loadTransformers();
 
     if (!['wasm', 'webgpu'].includes(this.backend)) {
@@ -178,8 +184,8 @@ class BrowserRuntime {
     const generation = this._generation = { stopping_criteria: null, cancelled: false };
     const run = (async () => {
       try {
-        const { InterruptableStoppingCriteria } = await loadTransformers();
-        generation.stopping_criteria = new InterruptableStoppingCriteria();
+        generation.stopping_criteria = this.backend === 'prompt-api' ? new PromptApiStop()
+          : new (await loadTransformers()).InterruptableStoppingCriteria();
         if (generation.cancelled) {
           generation.stopping_criteria.interrupt();
         }
@@ -311,16 +317,19 @@ class BrowserRuntime {
     if (!this.generator) {
       throw new Error("Generator model not initialized. Call init() first.");
     }
-    const { TextStreamer } = await loadTransformers();
+    const promptApi = this.backend === 'prompt-api';
+    if (promptApi && alternatives !== null) {
+      throw new Error("The Prompt API gives no token probabilities: use chat_stream() or generate_stream().");
+    }
     const items = [];
     let wake = () => {};
     const push = (item) => {
       items.push(item);
       wake();
     };
-    const extra = alternatives === null
+    const extra = promptApi ? { onChunk: push } : alternatives === null
       ? {
-        streamer: new TextStreamer(this.generator.tokenizer, {
+        streamer: new (await loadTransformers()).TextStreamer(this.generator.tokenizer, {
           skip_prompt: true,
           skip_special_tokens: true,
           callback_function: push,
@@ -365,7 +374,7 @@ class BrowserRuntime {
       return { role: message.role.toLowerCase(), content: message.content };
     });
 
-    if (this.generator.tokenizer?.chat_template) {
+    if (this.generator.tokenizer?.chat_template || this.backend === 'prompt-api') {
       // The pipeline applies the tokenizer's template and avoids duplicate special tokens.
       return normalized;
     }

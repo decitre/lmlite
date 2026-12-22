@@ -80,7 +80,8 @@ class Session:
 
         # Auto-detect local zip and inject files directly into the browser Cache API.
         # This avoids any filesystem extraction: bytes flow zip → memory → Cache API.
-        if not native and config.get("auto_detect_local", True):
+        prompt_api = config.get("backend") == "prompt-api"  # Chrome's built-in model: no files to find or export
+        if not native and not prompt_api and config.get("auto_detect_local", True):
             models_to_detect = []
             for model_name in (
                 config.get("generator_model"),
@@ -222,12 +223,16 @@ class Session:
         if reason:  # WebGPU was asked for and given up: say so, so a benchmark or a bug report is not misread
             say(f"WebGPU was not used, the models run on WASM: {reason}")
 
-        models = [
-            config.get("generator_model"),
-            config.get("embedding_model"),
-            config.get("classification_model"),
-            config.get("task_model"),
-        ]
+        models = (
+            []
+            if prompt_api
+            else [
+                config.get("generator_model"),
+                config.get("embedding_model"),
+                config.get("classification_model"),
+                config.get("task_model"),
+            ]
+        )
         return cls(instance, models=models)
 
     async def dispose(self):
