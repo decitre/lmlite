@@ -172,7 +172,9 @@ class TextGenerator(Session):
             generator_model: A Hugging Face model ID such as ``"HuggingFaceTB/SmolLM2-360M-Instruct"``, or a short name,
                 which gets the default ``Xenova/`` namespace.
             backend: ``"wasm"`` (the default) or ``"webgpu"``; ``"native"`` runs onnxruntime outside a browser
-                (``pip install 'lmlite[native]'``).
+                (``pip install 'lmlite[native]'``); ``"prompt-api"`` uses Gemini Nano through Chrome's built-in
+                Prompt API (Chrome only; ``generator_model`` can be any label). The browser downloads the model, which
+                needs a user gesture such as a click. It has no ``max_new_tokens`` and no ``chat_tokens()``.
             backend_fallback: ``True`` (the default) loads on ``"wasm"`` when ``backend="webgpu"`` but the browser has no
                 WebGPU adapter, or the load fails for a reason specific to WebGPU (no adapter, a lost device, a shader or
                 buffer limit such as Firefox's "Too many storage buffers" for ``q4``). It says so when loading ends;
