@@ -175,6 +175,7 @@ class TextGenerator(Session):
                 (``pip install 'lmlite[native]'``); ``"prompt-api"`` uses Gemini Nano through Chrome's built-in
                 Prompt API (Chrome only; ``generator_model`` can be any label). The browser downloads the model, which
                 needs a user gesture such as a click. It has no ``max_new_tokens`` and no ``chat_tokens()``.
+                Not usable in a JupyterLite kernel yet (#263): it runs in a worker, which has no Prompt API.
             backend_fallback: ``True`` (the default) loads on ``"wasm"`` when ``backend="webgpu"`` but the browser has no
                 WebGPU adapter, or the load fails for a reason specific to WebGPU (no adapter, a lost device, a shader or
                 buffer limit such as Firefox's "Too many storage buffers" for ``q4``). It says so when loading ends;
