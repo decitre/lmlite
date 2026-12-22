@@ -1532,6 +1532,46 @@
     rt.generator = promptApiGenerator(rt);
   }
 
+  // src/lmlite/js/promptapihost.js
+  function attachPromptApiHost({ createRuntime: createRuntime2, send, onMessage, askClick }) {
+    let runtime = null;
+    const handlers = {
+      async init({ id, config }) {
+        runtime = createRuntime2({ ...config, backend: "prompt-api" });
+        const api = globalThis.LanguageModel;
+        if (api && await api.availability() !== "available") {
+          await askClick();
+        }
+        await runtime.init((model, status, file, loaded, total) => send({ id, progress: { model, status, file, loaded, total } }));
+        send({ id, done: true });
+      },
+      async run({ id, method, args, stream }) {
+        const result = await runtime[method](...args);
+        if (!stream) {
+          send({ id, result });
+          return;
+        }
+        for (let chunk = await result.read(); chunk; chunk = await result.read()) {
+          send({ id, chunk });
+        }
+        send({ id, done: true });
+      },
+      cancel: () => runtime?.cancel(),
+      async dispose({ id }) {
+        await runtime?.dispose();
+        runtime = null;
+        send({ id, done: true });
+      }
+    };
+    onMessage(async (message) => {
+      try {
+        await handlers[message.op](message);
+      } catch (error) {
+        send({ id: message.id, error: String(error?.message ?? error) });
+      }
+    });
+  }
+
   // src/lmlite/js/task.js
   var Task = class {
     constructor(rt) {
@@ -2106,6 +2146,7 @@
     // The names before the runtime covered more than language models; pages that call them keep working.
     BrowserLLM: BrowserRuntime,
     createLLM: createRuntime,
+    attachPromptApiHost: (options) => attachPromptApiHost({ createRuntime, ...options }),
     isModelCached,
     loadModelToCache,
     clearModelCache,

@@ -15,6 +15,7 @@ import { Classification } from './classification.js';
 import { Embedding } from './embedding.js';
 import { initGenerator, initTask } from './loaders.js';
 import { PromptApiStop, initPromptApi } from './promptapi.js';
+import { attachPromptApiHost } from './promptapihost.js';
 import { Task } from './task.js';
 import { loadTokenizer } from './tokenizer.js';
 import { tokenRecorder, yieldBeforeEachStep } from './tokens.js';
@@ -425,6 +426,7 @@ globalThis.lmLite = {
   // The names before the runtime covered more than language models; pages that call them keep working.
   BrowserLLM: BrowserRuntime,
   createLLM: createRuntime,
+  attachPromptApiHost: (options) => attachPromptApiHost({ createRuntime, ...options }),
   isModelCached,
   loadModelToCache,
   clearModelCache,

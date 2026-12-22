@@ -36,7 +36,7 @@ TextGenerator.generate / chat / chat_stream
 | `max_new_tokens`, `do_sample` | yes | no (the API has neither) |
 | Embeddings, classification, tasks | yes | no |
 
-**Known issue ([#263](https://github.com/decitre/lmlite/issues/263)):** this backend does not work in a JupyterLite kernel yet. The kernel runs in a Web Worker, and Chrome exposes the Prompt API only on the page, so `create()` fails with "this browser does not have" it. A fix would run the session on the page, as the microphone widget does.
+The kernel runs in a Web Worker, and Chrome offers the Prompt API only on the page, so `create()` shows a widget that runs the model on the page and relays each call as a widget message, as the microphone widget does. It must stay on screen, and Chrome may ask for a click on its button to start the download.
 
 Measure the speed with `scripts/benchmark_generation.py` ([Generation benchmark](../DEVELOPMENT.md#generation-benchmark)).
 

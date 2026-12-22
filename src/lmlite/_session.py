@@ -212,8 +212,18 @@ class Session:
         progress.bar_format = "{desc}"
         progress.set_description("Initializing browser runtime")
         with _js_callable(report_progress) as callback:
-            instance = native.NativeLLM(config) if native else createRuntime(js_config)
-            await instance.init(callback)
+            if prompt_api:  # Chrome's model lives on the page: a widget runs the runtime there
+                from IPython.display import display
+
+                from .prompt_api import PromptApiHost
+
+                instance = PromptApiHost()
+                display(instance)
+                wanted = ("generator_model", "temperature", "top_k", "return_full_text")
+                await instance.init(report_progress, {key: config[key] for key in wanted})
+            else:
+                instance = native.NativeLLM(config) if native else createRuntime(js_config)
+                await instance.init(callback)
             progress.bar_format = "{desc}{percentage:3.0f}%|{bar}|"
             progress.reset(total=1)
             progress.update(1)
