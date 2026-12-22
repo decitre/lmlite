@@ -18,7 +18,11 @@
 
 Package version: `0.19.0`
 
-**Browser machine learning from Python** — run language models, embeddings, vision, speech and bare ONNX models entirely in your browser from a Python kernel in JupyterLite.
+**Browser machine learning from Python** — from a Python kernel in JupyterLite, run models in your browser and let them call your Python functions:
+
+- **Local inference**: language models, embeddings, vision, speech and your own ONNX models, on WebAssembly (the default) or WebGPU.
+- **Browser-managed AI**: Chrome's built-in Gemini Nano, which Chrome downloads and runs itself.
+- **Tool orchestration** (experimental): `ToolRunner` lets a model choose among the functions you register.
 
 **Try it, nothing to install:** [xeus-python][xeus-url] (recommended) or [Pyodide][pyodide-url]. [Documentation][docs-url] · [All notebooks](https://decitre.github.io/lmlite/tutorials/index.html). The playground is also a [Hugging Face Space](https://huggingface.co/spaces/decitre/lmlite-playground), served with the headers that let WebAssembly use several threads. It is updated by hand, so it can lag this site, and its notebook speed is not measured; start with its xeus-python kernel: on the Space the Pyodide kernel needed about a minute before Run All did anything (not tested on this site).
 
@@ -63,6 +67,15 @@ print(await detector("https://huggingface.co/datasets/Xenova/transformers.js-doc
 Extras: `images` (NumPy and Pillow), `audio` and `camera` (the widgets), `native`.
 
 > **Note:** Installing the package on a desktop does **not** run models in a browser. `pipeline()`, `OnnxModel`, `TextGenerator`, `Embedder`, `Classifier` and the widgets need a browser kernel (xeus-python or the JupyterLite Pyodide kernel) with JavaScript interoperability. The native extra covers `Embedder`, `Classifier`, greedy `TextGenerator.generate()`, `OnnxModel` and `tokenizer()`. See [docs/RUNTIME.md](https://github.com/decitre/lmlite/blob/main/docs/RUNTIME.md).
+
+## Browser-native AI and agent tools
+
+`TextGenerator` produces the text, either from an ONNX model (`backend="wasm"` or `"webgpu"`) or from Gemini Nano (`backend="chrome-prompt-api"`). `ToolRunner` wraps it in a bounded loop: it validates each tool choice and its arguments, runs your function and gives the model the result.
+
+- **[Gemini Nano](https://decitre.github.io/lmlite/xeus/lab/index.html?path=ch06_gemini-nano.ipynb)**: chat and stream. Needs Chrome on [hardware it supports](https://developer.chrome.com/docs/ai/prompt-api); Firefox and Safari have no such model.
+- **[Multimodal agent](https://decitre.github.io/lmlite/xeus/lab/index.html?path=ch23_multimodal-agent.ipynb)**: ask aloud, and a small embedder picks whether to use the camera or the microphone. It needs HTTPS, a microphone, a camera for photo questions and about 970 MB of downloads. It runs best with WebGPU; on WebAssembly a reply takes about 25 s.
+
+Agent behavior is experimental: small models are often wrong, and tool results can mislead them. Keep permission checks in your tools. Not there yet: choosing a fallback from Gemini Nano to an ONNX model ([#278](https://github.com/decitre/lmlite/issues/278)) and routing that loads a language model only when needed ([#280](https://github.com/decitre/lmlite/issues/280)).
 
 ## Notebooks
 
