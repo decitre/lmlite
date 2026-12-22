@@ -119,6 +119,10 @@ The tasks, by theme:
 
 The site build also writes `vendor/transformers/version.txt`, a hash of the vendored files. `lmlite.js` loads each file as `...?rev=<hash>`, so a browser that kept an old copy fetches the new one, while an unchanged file stays cached. `voici-smoke` checks that the camera app does so.
 
+### Generation benchmark
+
+`scripts/benchmark_generation.py` streams three short prompts through SmolLM2-360M and TinyLlama-1.1B (WebGPU `q4`, WASM `q8`) and prints a Markdown table of load time, time to first chunk, answer time and characters per second, plus the answers to compare by eye. It is not a test. `pixi run python scripts/benchmark_generation.py --only "360M-Instruct wasm"` runs one row in the bundled Chromium. With `--user-data-dir DIR` it runs every row in the installed Chrome and adds Gemini Nano (`backend="prompt-api"`, #257): `DIR` must be a dedicated Chrome profile whose built-in model is already downloaded (Chrome asks for a click to start that). Gemini Nano is not checked in a real Chrome yet, so the Prompt API flags the script passes may need changing.
+
 ## The camera app as a Hugging Face Space (pilot, #86)
 
 GitHub Pages cannot send the COOP and COEP headers, so WebAssembly stays single-threaded there. A Hugging Face **Static Space** can send them (`custom_headers` in its `README.md`; only COEP, COOP and CORP are allowed). With them the camera app took about a third of the time per photo (3.15x on a Galaxy S20 FE, about 3x on a Mac: see [RUNTIME.md](RUNTIME.md#observed-on-real-devices)).

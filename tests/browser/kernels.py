@@ -40,9 +40,22 @@ def webgpu_has_f16(source_server, args):
             browser.close()
 
 
-def run_in_pyodide(source_server, code, packages=("tqdm",), requests=None, args=(), init_script=None):
+def run_in_pyodide(
+    source_server, code, packages=("tqdm",), requests=None, args=(), init_script=None, user_data_dir=None, channel=None
+):
+    """`user_data_dir` runs in a visible, persistent profile of the installed browser `channel` (such as "chrome"),
+    which keeps what it downloaded, like Chrome's built-in model, and may update components."""
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(args=list(args))
+        if user_data_dir:
+            browser = playwright.chromium.launch_persistent_context(
+                user_data_dir,
+                channel=channel,
+                headless=False,
+                args=list(args),
+                ignore_default_args=["--disable-component-update"],
+            )
+        else:
+            browser = playwright.chromium.launch(args=list(args))
         try:
             page = browser.new_page()
             page.set_default_timeout(TIMEOUT)
