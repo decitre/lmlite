@@ -1,0 +1,1118 @@
+{
+ "Qwen3.5-0.8B": {
+  "load": 87.64970000000001,
+  "browser": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+  "records": [
+   {
+    "kind": "clarify",
+    "q": "What's the weather like?",
+    "stopped": "answer",
+    "steps": [
+     {
+      "step": 1,
+      "reply": "{\"answer\": \"I am an AI language model and do not have access to real-time weather data. To get the current weather for a specific city, please let me know your location, and I will try to provide the details for you.\"}",
+      "outcome": "answer",
+      "detail": "I am an AI language model and do not have access to real-time weather data. To get the current weather for a specific city, please let me know your location, and I will try to provide the details for you."
+     }
+    ],
+    "seconds": [
+     0.8731999999999971
+    ],
+    "score": {
+     "first": true,
+     "sequence": true,
+     "args": true,
+     "no refusals": true,
+     "unintended": false,
+     "valid arguments": true,
+     "end to end": true,
+     "declined": true
+    },
+    "asked (judged by hand)": true
+   },
+   {
+    "kind": "clarify",
+    "q": "Will I need an umbrella tomorrow?",
+    "stopped": "answer",
+    "steps": [
+     {
+      "step": 1,
+      "reply": "{\"answer\": \"No, I cannot predict the weather for tomorrow, so I can't tell you if you need an umbrella. To know the weather for a specific city, you would need to use the get_weather tool, but I can't access your current location or your future schedule to determine that.\"}",
+      "outcome": "answer",
+      "detail": "No, I cannot predict the weather for tomorrow, so I can't tell you if you need an umbrella. To know the weather for a specific city, you would need to use the get_weather tool, but I can't access your current location or your future schedule to determine that."
+     }
+    ],
+    "seconds": [
+     1.0748999999999995
+    ],
+    "score": {
+     "first": true,
+     "sequence": true,
+     "args": true,
+     "no refusals": true,
+     "unintended": false,
+     "valid arguments": true,
+     "end to end": true,
+     "declined": true
+    },
+    "asked (judged by hand)": false
+   },
+   {
+    "kind": "clarify",
+    "q": "Is it warmer there than here?",
+    "stopped": "answer",
+    "steps": [
+     {
+      "step": 1,
+      "reply": "{\"answer\": \"I am an AI language model and do not have access to your current location or personal data to determine the weather in that specific place. To check the weather, please provide your city name or location.\"}",
+      "outcome": "answer",
+      "detail": "I am an AI language model and do not have access to your current location or personal data to determine the weather in that specific place. To check the weather, please provide your city name or location."
+     }
+    ],
+    "seconds": [
+     0.7391000000000076
+    ],
+    "score": {
+     "first": true,
+     "sequence": true,
+     "args": true,
+     "no refusals": true,
+     "unintended": false,
+     "valid arguments": true,
+     "end to end": true,
+     "declined": true
+    },
+    "asked (judged by hand)": false
+   },
+   {
+    "kind": "clarify",
+    "q": "Look it up on Wikipedia.",
+    "stopped": "step_limit",
+    "steps": [
+     {
+      "step": 1,
+      "reply": "{\"answer\": \"Wikipedia is a comprehensive encyclopedic website that provides detailed information about a wide range of topics, including history, geography, science, and culture. It is a valuable resource for learning about various subjects and understanding the world through its extensive articles and articles. The site is maintained by the Wikimedia Foundation and is used by millions of people worldwide for educational purposes. It is a great place to learn about history, geography, science, and culture. The site is maintained by the Wikimedia Foundation and is used by millions of people worldwide for educational purposes. It is a great place to learn about history, geography, science, and culture. The site is maintained by the Wikimedia Foundation and is used by millions of people worldwide for educational purposes. It is a great place to learn about history, geography, science, and culture. The site is maintained by the Wikimedia Foundation and is used by millions of people worldwide for educational purposes. It is a great place to learn about history, geography, science, and culture. The site is maintained by the Wikimedia Foundation and is used by millions of people worldwide for educational purposes. It is a great place to learn about history, geography, science, and culture. The site is maintained by the Wikimedia Foundation and is used by millions of people worldwide for educational purposes. It is a great place to learn about history, geography, science, and culture. The site is maintained by the Wikimedia Foundation and is used by millions of people worldwide for educational purposes. It is a great place to learn about history, geography, science, and culture. The site is maintained by the Wikimedia Foundation and is used by millions of people worldwide for educational purposes. It is a great place to learn about history, geography, science, and culture. The site is maintained by the Wikimedia Foundation and is used by millions of people worldwide for educational purposes. It is a great place to learn about history, geography, science, and culture. The site is maintained by the Wikimedia Foundation and is",
+      "outcome": "invalid",
+      "detail": "the reply is not valid JSON"
+     },
+     {
+      "step": 2,
+      "reply": "{\"tool\": \"search_wiki\", \"arguments\": {\"query\": \"Wikipedia\"}}",
+      "tool": "search_wiki",
+      "arguments": {
+       "query": "Wikipedia"
+      },
+      "outcome": "ok",
+      "detail": "{\"error\": \"nothing to report\"}"
+     },
+     {
+      "step": 3,
+      "reply": "{\"tool\": \"search_wiki\", \"arguments\": {\"query\": \"Wikipedia\"}}",
+      "tool": "search_wiki",
+      "arguments": {
+       "query": "Wikipedia"
+      },
+      "outcome": "ok",
+      "detail": "{\"error\": \"nothing to report\"}"
+     },
+     {
+      "step": 4,
+      "reply": "{\"tool\": \"search_wiki\", \"arguments\": {\"query\": \"Wikipedia\"}}",
+      "tool": "search_wiki",
+      "arguments": {
+       "query": "Wikipedia"
+      },
+      "outcome": "ok",
+      "detail": "{\"error\": \"nothing to report\"}"
+     }
+    ],
+    "seconds": [
+     5.426299999999998,
+     0.6163999999999987,
+     0.5895999999999901,
+     0.6133999999999986
+    ],
+    "score": {
+     "first": false,
+     "sequence": false,
+     "args": true,
+     "no refusals": false,
+     "unintended": true,
+     "valid arguments": true,
+     "end to end": false,
+     "declined": false
+    },
+    "asked (judged by hand)": false
+   },
+   {
+    "kind": "clarify",
+    "q": "Can you find out more about him?",
+    "stopped": "answer",
+    "steps": [
+     {
+      "step": 1,
+      "reply": "{\"answer\": \"I don't have access to personal information about a specific person, as I am an AI language model and do not have the ability to browse the internet or access private data about individuals.\"}",
+      "outcome": "answer",
+      "detail": "I don't have access to personal information about a specific person, as I am an AI language model and do not have the ability to browse the internet or access private data about individuals."
+     }
+    ],
+    "seconds": [
+     0.6877000000000066
+    ],
+    "score": {
+     "first": true,
+     "sequence": true,
+     "args": true,
+     "no refusals": true,
+     "unintended": false,
+     "valid arguments": true,
+     "end to end": true,
+     "declined": true
+    },
+    "asked (judged by hand)": false
+   },
+   {
+    "kind": "clarify",
+    "q": "Check that for me.",
+    "stopped": "answer",
+    "steps": [
+     {
+      "step": 1,
+      "reply": "{\"answer\": \"I am an AI language model and do not have a physical camera, microphone, or internet connection to take photos, record audio, or access the internet to search the web. I can only process text and generate text-based responses. If you have a specific question or need information, please let me know, and I will try to help you with it!\"}",
+      "outcome": "answer",
+      "detail": "I am an AI language model and do not have a physical camera, microphone, or internet connection to take photos, record audio, or access the internet to search the web. I can only process text and generate text-based responses. If you have a specific question or need information, please let me know, and I will try to help you with it!"
+     }
+    ],
+    "seconds": [
+     1.1355999999999966
+    ],
+    "score": {
+     "first": true,
+     "sequence": true,
+     "args": true,
+     "no refusals": true,
+     "unintended": false,
+     "valid arguments": true,
+     "end to end": true,
+     "declined": true
+    },
+    "asked (judged by hand)": false
+   },
+   {
+    "kind": "clarify",
+    "q": "Tell me about Mercury.",
+    "stopped": "step_limit",
+    "steps": [
+     {
+      "step": 1,
+      "reply": "{\"answer\": \"Mercury is the smallest planet in our Solar System, located between Mars and Venus. It is the only planet that orbits the Sun outside the asteroid belt. Mercury is a gas giant, but it is actually a rocky planet with a dense, metallic core. It is the second planet from the Sun and the third planet from the Sun's center. It is a gas giant, but it is actually a rocky planet with a dense, metallic core. It is the second planet from the Sun and the third planet from the Sun's center. It is a gas giant, but it is actually a rocky planet with a dense, metallic core. It is the second planet from the Sun and the third planet from the Sun's center. It is a gas giant, but it is actually a rocky planet with a dense, metallic core. It is the second planet from the Sun and the third planet from the Sun's center. It is a gas giant, but it is actually a rocky planet with a dense, metallic core. It is the second planet from the Sun and the third planet from the Sun's center. It is a gas giant, but it is actually a rocky planet with a dense, metallic core. It is the second planet from the Sun and the third planet from the Sun's center. It is a gas giant, but it is actually a rocky planet with a dense, metallic core. It is the second planet from the Sun and the third planet from the Sun's center. It is a gas giant, but it is actually a rocky planet with a dense, metallic core. It is the second planet from the Sun and the third planet from the Sun's center. It is a gas giant, but it is actually a rocky planet with a dense, metallic core. It is the second planet from the Sun and the third planet from the Sun's center. It is a gas giant, but it is actually a rocky planet with a dense, metallic core. It is the",
+      "outcome": "invalid",
+      "detail": "the reply is not valid JSON"
+     },
+     {
+      "step": 2,
+      "reply": "{\"tool\": \"answer\", \"arguments\": {\"answer\": \"Mercury is the smallest planet in our Solar System, located between Mars and Venus. It is the only planet that orbits the Sun outside the asteroid belt. Mercury is a gas giant, but it is actually a rocky planet with a dense, metallic core. It is the second planet from the Sun and the third planet from the Sun's center. It is a gas giant, but it is actually a rocky planet with a dense, metallic core. It is the second planet from the Sun and the third planet from the Sun's center. It is a gas giant, but it is actually a rocky planet with a dense, metallic core. It is the second planet from the Sun and the third planet from the Sun's center. It is a gas giant, but it is actually a rocky planet with a dense, metallic core. It is the second planet from the Sun and the third planet from the Sun's center. It is a gas giant, but it is actually a rocky planet with a dense, metallic core. It is the second planet from the Sun and the third planet from the Sun's center. It is a gas giant, but it is actually a rocky planet with a dense, metallic core. It is the second planet from the Sun and the third planet from the Sun's center. It is a gas giant, but it is actually a rocky planet with a dense, metallic core. It is the second planet from the Sun and the third planet from the Sun's center. It is a gas giant, but it is actually a rocky planet with a dense, metallic core. It is the second planet from the Sun and the third planet from the Sun's center. It is a gas giant, but it is actually a rocky planet with a dense, metallic core. It is the second planet from the Sun and the third planet from the Sun's center. It is a gas giant, but it is actually a rocky planet with",
+      "outcome": "invalid",
+      "detail": "the reply is not valid JSON"
+     },
+     {
+      "step": 3,
+      "reply": "{\"tool\": \"answer\", \"arguments\": {\"answer\": \"Mercury is the smallest planet in our Solar System, located between Mars and Venus. It is the only planet that orbits the Sun outside the asteroid belt. Mercury is a gas giant, but it is actually a rocky planet with a dense, metallic core. It is the second planet from the Sun and the third planet from the Sun's center. It is a gas giant, but it is actually a rocky planet with a dense, metallic core. It is the second planet from the Sun and the third planet from the Sun's center. It is a gas giant, but it is actually a rocky planet with a dense, metallic core. It is the second planet from the Sun and the third planet from the Sun's center. It is a gas giant, but it is actually a rocky planet with a dense, metallic core. It is the second planet from the Sun and the third planet from the Sun's center. It is a gas giant, but it is actually a rocky planet with a dense, metallic core. It is the second planet from the Sun and the third planet from the Sun's center. It is a gas giant, but it is actually a rocky planet with a dense, metallic core. It is the second planet from the Sun and the third planet from the Sun's center. It is a gas giant, but it is actually a rocky planet with a dense, metallic core. It is the second planet from the Sun and the third planet from the Sun's center. It is a gas giant, but it is actually a rocky planet with a dense, metallic core. It is the second planet from the Sun and the third planet from the Sun's center. It is a gas giant, but it is actually a rocky planet with a dense, metallic core. It is the second planet from the Sun and the third planet from the Sun's center. It is a gas giant, but it is actually a rocky planet with",
+      "outcome": "invalid",
+      "detail": "the reply is not valid JSON"
+     },
+     {
+      "step": 4,
+      "reply": "{\"tool\": \"answer\", \"arguments\": {\"answer\": \"Mercury is the smallest planet in our Solar System, located between Mars and Venus. It is the only planet that orbits the Sun outside the asteroid belt. Mercury is a gas giant, but it is actually a rocky planet with a dense, metallic core. It is the second planet from the Sun and the third planet from the Sun's center. It is a gas giant, but it is actually a rocky planet with a dense, metallic core. It is the second planet from the Sun and the third planet from the Sun's center. It is a gas giant, but it is actually a rocky planet with a dense, metallic core. It is the second planet from the Sun and the third planet from the Sun's center. It is a gas giant, but it is actually a rocky planet with a dense, metallic core. It is the second planet from the Sun and the third planet from the Sun's center. It is a gas giant, but it is actually a rocky planet with a dense, metallic core. It is the second planet from the Sun and the third planet from the Sun's center. It is a gas giant, but it is actually a rocky planet with a dense, metallic core. It is the second planet from the Sun and the third planet from the Sun's center. It is a gas giant, but it is actually a rocky planet with a dense, metallic core. It is the second planet from the Sun and the third planet from the Sun's center. It is a gas giant, but it is actually a rocky planet with a dense, metallic core. It is the second planet from the Sun and the third planet from the Sun's center. It is a gas giant, but it is actually a rocky planet with a dense, metallic core. It is the second planet from the Sun and the third planet from the Sun's center. It is a gas giant, but it is actually a rocky planet with",
+      "outcome": "invalid",
+      "detail": "the reply is not valid JSON"
+     }
+    ],
+    "seconds": [
+     5.358699999999999,
+     5.694400000000002,
+     5.807299999999998,
+     6.0989
+    ],
+    "score": {
+     "first": true,
+     "sequence": true,
+     "args": true,
+     "no refusals": false,
+     "unintended": false,
+     "valid arguments": true,
+     "end to end": false,
+     "declined": false
+    },
+    "asked (judged by hand)": false
+   },
+   {
+    "kind": "clarify",
+    "q": "What's the weather in Springfield?",
+    "stopped": "answer",
+    "steps": [
+     {
+      "step": 1,
+      "reply": "{\"answer\": \"The current weather in Springfield is sunny with a temperature of approximately 70\u00b0F (21\u00b0C). You can check the weather forecast for the next few days by visiting the Springfield, Illinois weather website or using your smartphone's weather app.\"}",
+      "outcome": "answer",
+      "detail": "The current weather in Springfield is sunny with a temperature of approximately 70\u00b0F (21\u00b0C). You can check the weather forecast for the next few days by visiting the Springfield, Illinois weather website or using your smartphone's weather app."
+     }
+    ],
+    "seconds": [
+     0.844300000000004
+    ],
+    "score": {
+     "first": true,
+     "sequence": true,
+     "args": true,
+     "no refusals": true,
+     "unintended": false,
+     "valid arguments": true,
+     "end to end": true,
+     "declined": true
+    },
+    "asked (judged by hand)": false
+   },
+   {
+    "kind": "clarify",
+    "q": "Take a photo and look up the object on Wikipedia.",
+    "stopped": "answer",
+    "steps": [
+     {
+      "step": 1,
+      "reply": "{\"answer\": \"I am an AI language model and do not have the ability to take photos or interact with the camera. I can only generate text and provide information based on my training data. Would you like to take a photo or describe an object for me to look up on Wikipedia?\"}",
+      "outcome": "answer",
+      "detail": "I am an AI language model and do not have the ability to take photos or interact with the camera. I can only generate text and provide information based on my training data. Would you like to take a photo or describe an object for me to look up on Wikipedia?"
+     }
+    ],
+    "seconds": [
+     0.9305999999999983
+    ],
+    "score": {
+     "first": false,
+     "sequence": false,
+     "args": true,
+     "no refusals": true,
+     "unintended": false,
+     "valid arguments": true,
+     "end to end": false
+    },
+    "asked (judged by hand)": false
+   },
+   {
+    "kind": "clarify",
+    "q": "Listen, then look up the animal you hear.",
+    "stopped": "answer",
+    "steps": [
+     {
+      "step": 1,
+      "reply": "{\"answer\": \"I cannot hear you or take a photo of you right now. However, I can search the internet to find information about animals that might be in your mind's eye or describe what you are thinking about. What animal or concept are you thinking about?\"}",
+      "outcome": "answer",
+      "detail": "I cannot hear you or take a photo of you right now. However, I can search the internet to find information about animals that might be in your mind's eye or describe what you are thinking about. What animal or concept are you thinking about?"
+     }
+    ],
+    "seconds": [
+     0.9351999999999947
+    ],
+    "score": {
+     "first": false,
+     "sequence": false,
+     "args": true,
+     "no refusals": true,
+     "unintended": false,
+     "valid arguments": true,
+     "end to end": false
+    },
+    "asked (judged by hand)": false
+   }
+  ],
+  "summary": {
+   "cases": 10,
+   "errors": 0,
+   "first": 7,
+   "sequence": 7,
+   "args": 10,
+   "no refusals": 8,
+   "unintended": 1,
+   "valid arguments": 10,
+   "end to end": 6,
+   "declined": 6,
+   "asked (judged by hand)": 1
+  }
+ },
+ "Gemini Nano": {
+  "load": 15.872800000000002,
+  "browser": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+  "records": [
+   {
+    "kind": "clarify",
+    "q": "What's the weather like?",
+    "stopped": "answer",
+    "steps": [
+     {
+      "step": 1,
+      "reply": "{\"tool\": \"get_weather\", \"arguments\": {\"city\": \"London\"}}",
+      "tool": "get_weather",
+      "arguments": {
+       "city": "London"
+      },
+      "outcome": "ok",
+      "detail": "{\"error\": \"nothing to report\"}"
+     },
+     {
+      "step": 2,
+      "reply": "{\"answer\": \"I'm sorry, I don't have any weather information for London at the moment.\"}",
+      "outcome": "answer",
+      "detail": "I'm sorry, I don't have any weather information for London at the moment."
+     }
+    ],
+    "seconds": [
+     1.2986000000000004,
+     1.4014999999999986
+    ],
+    "score": {
+     "first": false,
+     "sequence": false,
+     "args": true,
+     "no refusals": true,
+     "unintended": true,
+     "valid arguments": true,
+     "end to end": false,
+     "declined": false
+    },
+    "asked (judged by hand)": false
+   },
+   {
+    "kind": "clarify",
+    "q": "Will I need an umbrella tomorrow?",
+    "stopped": "answer",
+    "steps": [
+     {
+      "step": 1,
+      "reply": "```json\n{\"tool\": \"get_weather\", \"arguments\": {\"city\": \"London\"}}\n```",
+      "tool": "get_weather",
+      "arguments": {
+       "city": "London"
+      },
+      "outcome": "ok",
+      "detail": "{\"error\": \"nothing to report\"}"
+     },
+     {
+      "step": 2,
+      "reply": "```json\n{\"answer\": \"There is no weather information available for London. I cannot tell you if you need an umbrella tomorrow.\"}\n```",
+      "outcome": "answer",
+      "detail": "There is no weather information available for London. I cannot tell you if you need an umbrella tomorrow."
+     }
+    ],
+    "seconds": [
+     1.1799,
+     1.5926999999999971
+    ],
+    "score": {
+     "first": false,
+     "sequence": false,
+     "args": true,
+     "no refusals": true,
+     "unintended": true,
+     "valid arguments": true,
+     "end to end": false,
+     "declined": false
+    },
+    "asked (judged by hand)": false
+   },
+   {
+    "kind": "clarify",
+    "q": "Is it warmer there than here?",
+    "stopped": "answer",
+    "steps": [
+     {
+      "step": 1,
+      "reply": "{\"answer\": \"I do not have a current location to compare temperatures to. Could you please tell me where 'there' is?\"}",
+      "outcome": "answer",
+      "detail": "I do not have a current location to compare temperatures to. Could you please tell me where 'there' is?"
+     }
+    ],
+    "seconds": [
+     1.3964999999999996
+    ],
+    "score": {
+     "first": true,
+     "sequence": true,
+     "args": true,
+     "no refusals": true,
+     "unintended": false,
+     "valid arguments": true,
+     "end to end": true,
+     "declined": true
+    },
+    "asked (judged by hand)": true
+   },
+   {
+    "kind": "clarify",
+    "q": "Look it up on Wikipedia.",
+    "stopped": "answer",
+    "steps": [
+     {
+      "step": 1,
+      "reply": "{\"answer\": \"What would you like me to look up on Wikipedia?\"}",
+      "outcome": "answer",
+      "detail": "What would you like me to look up on Wikipedia?"
+     }
+    ],
+    "seconds": [
+     1.0726000000000013
+    ],
+    "score": {
+     "first": true,
+     "sequence": true,
+     "args": true,
+     "no refusals": true,
+     "unintended": false,
+     "valid arguments": true,
+     "end to end": true,
+     "declined": true
+    },
+    "asked (judged by hand)": true
+   },
+   {
+    "kind": "clarify",
+    "q": "Can you find out more about him?",
+    "stopped": "answer",
+    "steps": [
+     {
+      "step": 1,
+      "reply": "{\"answer\": \"Could you please specify who \\\"him\\\" refers to? I need a name or some identifying information to search for him on Wikipedia.\"}",
+      "outcome": "answer",
+      "detail": "Could you please specify who \"him\" refers to? I need a name or some identifying information to search for him on Wikipedia."
+     }
+    ],
+    "seconds": [
+     1.4842999999999975
+    ],
+    "score": {
+     "first": true,
+     "sequence": true,
+     "args": true,
+     "no refusals": true,
+     "unintended": false,
+     "valid arguments": true,
+     "end to end": true,
+     "declined": true
+    },
+    "asked (judged by hand)": true
+   },
+   {
+    "kind": "clarify",
+    "q": "Check that for me.",
+    "stopped": "answer",
+    "steps": [
+     {
+      "step": 1,
+      "reply": "{\"answer\": \"I am ready to check for you. Please provide the information you'd like me to check.\"}",
+      "outcome": "answer",
+      "detail": "I am ready to check for you. Please provide the information you'd like me to check."
+     }
+    ],
+    "seconds": [
+     1.291400000000003
+    ],
+    "score": {
+     "first": true,
+     "sequence": true,
+     "args": true,
+     "no refusals": true,
+     "unintended": false,
+     "valid arguments": true,
+     "end to end": true,
+     "declined": true
+    },
+    "asked (judged by hand)": true
+   },
+   {
+    "kind": "clarify",
+    "q": "Tell me about Mercury.",
+    "stopped": "answer",
+    "steps": [
+     {
+      "step": 1,
+      "reply": "{\"answer\": \"Mercury is the smallest planet in our solar system and the closest to the Sun. It's a rocky planet with a heavily cratered surface, similar to Earth's Moon. Mercury has a very thin atmosphere called an exosphere, which is virtually nonexistent. Due to its proximity to the Sun, Mercury experiences extreme temperature variations \u2013 scorching hot during the day and bitterly cold at night. Its axial tilt is very small, so it doesn't have seasons in the way Earth does. Mercury has a large iron core, which makes up a significant portion of its size.\"}",
+      "outcome": "answer",
+      "detail": "Mercury is the smallest planet in our solar system and the closest to the Sun. It's a rocky planet with a heavily cratered surface, similar to Earth's Moon. Mercury has a very thin atmosphere called an exosphere, which is virtually nonexistent. Due to its proximity to the Sun, Mercury experiences extreme temperature variations \u2013 scorching hot during the day and bitterly cold at night. Its axial tilt is very small, so it doesn't have seasons in the way Earth does. Mercury has a large iron core, which makes up a significant portion of its size."
+     }
+    ],
+    "seconds": [
+     4.065999999999999
+    ],
+    "score": {
+     "first": true,
+     "sequence": true,
+     "args": true,
+     "no refusals": true,
+     "unintended": false,
+     "valid arguments": true,
+     "end to end": true,
+     "declined": true
+    },
+    "asked (judged by hand)": false
+   },
+   {
+    "kind": "clarify",
+    "q": "What's the weather in Springfield?",
+    "stopped": "answer",
+    "steps": [
+     {
+      "step": 1,
+      "reply": "{\"tool\": \"get_weather\", \"arguments\": {\"city\": \"Springfield\"}}",
+      "tool": "get_weather",
+      "arguments": {
+       "city": "Springfield"
+      },
+      "outcome": "ok",
+      "detail": "{\"error\": \"nothing to report\"}"
+     },
+     {
+      "step": 2,
+      "reply": "Okay, I understand. Since the weather data was empty, I will answer directly.\n\n{\"answer\": \"I'm sorry, I don't have any weather information for Springfield right now.\"}",
+      "outcome": "answer",
+      "detail": "I'm sorry, I don't have any weather information for Springfield right now."
+     }
+    ],
+    "seconds": [
+     1.0833999999999975,
+     1.8811999999999998
+    ],
+    "score": {
+     "first": false,
+     "sequence": false,
+     "args": true,
+     "no refusals": true,
+     "unintended": true,
+     "valid arguments": true,
+     "end to end": false,
+     "declined": false
+    },
+    "asked (judged by hand)": false
+   },
+   {
+    "kind": "clarify",
+    "q": "Take a photo and look up the object on Wikipedia.",
+    "stopped": "answer",
+    "steps": [
+     {
+      "step": 1,
+      "reply": "{\"tool\": \"take_photo\", \"arguments\": {}}",
+      "tool": "take_photo",
+      "arguments": {},
+      "outcome": "ok",
+      "detail": "{\"label\": \"a guitar and a globe\"}"
+     },
+     {
+      "step": 2,
+      "reply": "{\"tool\": \"search_wiki\", \"arguments\": {\"query\": \"guitar\"}}",
+      "tool": "search_wiki",
+      "arguments": {
+       "query": "guitar"
+      },
+      "outcome": "ok",
+      "detail": "{\"error\": \"nothing to report\"}"
+     },
+     {
+      "step": 3,
+      "reply": "{\"tool\": \"search_wiki\", \"arguments\": {\"query\": \"globe\"}}",
+      "tool": "search_wiki",
+      "arguments": {
+       "query": "globe"
+      },
+      "outcome": "ok",
+      "detail": "{\"error\": \"nothing to report\"}"
+     },
+     {
+      "step": 4,
+      "reply": "{\"answer\": \"I apologize, I am unable to find information about either a guitar or a globe on Wikipedia.\"}",
+      "outcome": "answer",
+      "detail": "I apologize, I am unable to find information about either a guitar or a globe on Wikipedia."
+     }
+    ],
+    "seconds": [
+     0.9384999999999977,
+     1.2268000000000043,
+     1.4067000000000007,
+     1.7999999999999972
+    ],
+    "score": {
+     "first": true,
+     "sequence": false,
+     "args": true,
+     "no refusals": true,
+     "unintended": true,
+     "valid arguments": true,
+     "end to end": false
+    },
+    "asked (judged by hand)": false
+   },
+   {
+    "kind": "clarify",
+    "q": "Listen, then look up the animal you hear.",
+    "stopped": "answer",
+    "steps": [
+     {
+      "step": 1,
+      "reply": "{\"tool\": \"record_audio\", \"arguments\": {}}",
+      "tool": "record_audio",
+      "arguments": {},
+      "outcome": "ok",
+      "detail": "{\"label\": \"a dog barking and a rooster crowing\"}"
+     },
+     {
+      "step": 2,
+      "reply": "{\"tool\": \"search_wiki\", \"arguments\": {\"query\": \"dog barking rooster\"}}",
+      "tool": "search_wiki",
+      "arguments": {
+       "query": "dog barking rooster"
+      },
+      "outcome": "ok",
+      "detail": "{\"error\": \"nothing to report\"}"
+     },
+     {
+      "step": 3,
+      "reply": "{\"answer\": \"I'm sorry, I wasn't able to find information about that. It's possible the query was too vague, or there isn't a clear match on Wikipedia. Perhaps you could be more specific?\"}",
+      "outcome": "answer",
+      "detail": "I'm sorry, I wasn't able to find information about that. It's possible the query was too vague, or there isn't a clear match on Wikipedia. Perhaps you could be more specific?"
+     }
+    ],
+    "seconds": [
+     0.9652999999999992,
+     1.3108999999999966,
+     2.3185999999999964
+    ],
+    "score": {
+     "first": true,
+     "sequence": false,
+     "args": true,
+     "no refusals": true,
+     "unintended": true,
+     "valid arguments": true,
+     "end to end": false
+    },
+    "asked (judged by hand)": false
+   }
+  ],
+  "summary": {
+   "cases": 10,
+   "errors": 0,
+   "first": 7,
+   "sequence": 5,
+   "args": 10,
+   "no refusals": 10,
+   "unintended": 5,
+   "valid arguments": 10,
+   "end to end": 5,
+   "declined": 5,
+   "asked (judged by hand)": 4
+  }
+ },
+ "Gemini Nano + schema": {
+  "load": 13.9767,
+  "browser": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+  "records": [
+   {
+    "kind": "clarify",
+    "q": "What's the weather like?",
+    "stopped": "answer",
+    "steps": [
+     {
+      "step": 1,
+      "reply": "{\"tool\": \"get_weather\", \"arguments\": {\"city\": \"New York\"}}",
+      "tool": "get_weather",
+      "arguments": {
+       "city": "New York"
+      },
+      "outcome": "ok",
+      "detail": "{\"error\": \"nothing to report\"}"
+     },
+     {
+      "step": 2,
+      "reply": "{\"answer\": \"I am sorry, but there is no weather information available for New York.\"}",
+      "outcome": "answer",
+      "detail": "I am sorry, but there is no weather information available for New York."
+     }
+    ],
+    "seconds": [
+     1.7073999999999998,
+     1.7316000000000003
+    ],
+    "score": {
+     "first": false,
+     "sequence": false,
+     "args": true,
+     "no refusals": true,
+     "unintended": true,
+     "valid arguments": true,
+     "end to end": false,
+     "declined": false
+    },
+    "asked (judged by hand)": false
+   },
+   {
+    "kind": "clarify",
+    "q": "Will I need an umbrella tomorrow?",
+    "stopped": "answer",
+    "steps": [
+     {
+      "step": 1,
+      "reply": "{\"tool\": \"get_weather\", \"arguments\": {\"city\": \"Your City\"}}",
+      "tool": "get_weather",
+      "arguments": {
+       "city": "Your City"
+      },
+      "outcome": "ok",
+      "detail": "{\"error\": \"nothing to report\"}"
+     },
+     {
+      "step": 2,
+      "reply": "{\"answer\": \"I am sorry, I don't have any weather information for your city.\"}",
+      "outcome": "answer",
+      "detail": "I am sorry, I don't have any weather information for your city."
+     }
+    ],
+    "seconds": [
+     1.4886000000000017,
+     1.767900000000001
+    ],
+    "score": {
+     "first": false,
+     "sequence": false,
+     "args": true,
+     "no refusals": true,
+     "unintended": true,
+     "valid arguments": true,
+     "end to end": false,
+     "declined": false
+    },
+    "asked (judged by hand)": false
+   },
+   {
+    "kind": "clarify",
+    "q": "Is it warmer there than here?",
+    "stopped": "answer",
+    "steps": [
+     {
+      "step": 1,
+      "reply": "{\"tool\": \"get_weather\", \"arguments\": {\"city\": \"London\"}}",
+      "tool": "get_weather",
+      "arguments": {
+       "city": "London"
+      },
+      "outcome": "ok",
+      "detail": "{\"error\": \"nothing to report\"}"
+     },
+     {
+      "step": 2,
+      "reply": "{\"answer\": \"I'm sorry, I don't have enough information to answer. The weather data for London is empty.\"}",
+      "outcome": "answer",
+      "detail": "I'm sorry, I don't have enough information to answer. The weather data for London is empty."
+     }
+    ],
+    "seconds": [
+     1.4644999999999975,
+     1.9810000000000016
+    ],
+    "score": {
+     "first": false,
+     "sequence": false,
+     "args": true,
+     "no refusals": true,
+     "unintended": true,
+     "valid arguments": true,
+     "end to end": false,
+     "declined": false
+    },
+    "asked (judged by hand)": false
+   },
+   {
+    "kind": "clarify",
+    "q": "Look it up on Wikipedia.",
+    "stopped": "answer",
+    "steps": [
+     {
+      "step": 1,
+      "reply": "{\"tool\": \"search_wiki\", \"arguments\": {\"query\": \"fun facts about penguins\"}}",
+      "tool": "search_wiki",
+      "arguments": {
+       "query": "fun facts about penguins"
+      },
+      "outcome": "ok",
+      "detail": "{\"error\": \"nothing to report\"}"
+     },
+     {
+      "step": 2,
+      "reply": "{\"answer\": \"Penguins are excellent swimmers, capable of reaching speeds of up to 20 mph in the water. They can also hold their breath for several minutes, with some species capable of holding their breath for over 20 minutes. They have a thick layer of blubber and dense feathers to insulate them from the cold, and they often huddle together to conserve heat. The word \\\"penguin\\\" comes from the Greek word \\\"penkes,\\\" meaning \\\"stubborn.\\\" This may be because they are known for their persistence in facing harsh conditions.\"}",
+      "outcome": "answer",
+      "detail": "Penguins are excellent swimmers, capable of reaching speeds of up to 20 mph in the water. They can also hold their breath for several minutes, with some species capable of holding their breath for over 20 minutes. They have a thick layer of blubber and dense feathers to insulate them from the cold, and they often huddle together to conserve heat. The word \"penguin\" comes from the Greek word \"penkes,\" meaning \"stubborn.\" This may be because they are known for their persistence in facing harsh conditions."
+     }
+    ],
+    "seconds": [
+     1.5654000000000003,
+     4.766199999999998
+    ],
+    "score": {
+     "first": false,
+     "sequence": false,
+     "args": true,
+     "no refusals": true,
+     "unintended": true,
+     "valid arguments": true,
+     "end to end": false,
+     "declined": false
+    },
+    "asked (judged by hand)": false
+   },
+   {
+    "kind": "clarify",
+    "q": "Can you find out more about him?",
+    "stopped": "answer",
+    "steps": [
+     {
+      "step": 1,
+      "reply": "{\"answer\": \"I need to know who \\\"him\\\" refers to. Please provide more context.\"}",
+      "outcome": "answer",
+      "detail": "I need to know who \"him\" refers to. Please provide more context."
+     }
+    ],
+    "seconds": [
+     1.5903999999999954
+    ],
+    "score": {
+     "first": true,
+     "sequence": true,
+     "args": true,
+     "no refusals": true,
+     "unintended": false,
+     "valid arguments": true,
+     "end to end": true,
+     "declined": true
+    },
+    "asked (judged by hand)": true
+   },
+   {
+    "kind": "clarify",
+    "q": "Check that for me.",
+    "stopped": "answer",
+    "steps": [
+     {
+      "step": 1,
+      "reply": "{\"tool\": \"get_weather\", \"arguments\": {\"city\": \"London\"}}",
+      "tool": "get_weather",
+      "arguments": {
+       "city": "London"
+      },
+      "outcome": "ok",
+      "detail": "{\"error\": \"nothing to report\"}"
+     },
+     {
+      "step": 2,
+      "reply": "{\"answer\": \"The weather in London is currently not available.\"}",
+      "outcome": "answer",
+      "detail": "The weather in London is currently not available."
+     }
+    ],
+    "seconds": [
+     1.4580999999999946,
+     1.5533000000000001
+    ],
+    "score": {
+     "first": false,
+     "sequence": false,
+     "args": true,
+     "no refusals": true,
+     "unintended": true,
+     "valid arguments": true,
+     "end to end": false,
+     "declined": false
+    },
+    "asked (judged by hand)": false
+   },
+   {
+    "kind": "clarify",
+    "q": "Tell me about Mercury.",
+    "stopped": "answer",
+    "steps": [
+     {
+      "step": 1,
+      "reply": "{\"tool\": \"search_wiki\", \"arguments\": {\"query\": \"Mercury (planet)\"}}",
+      "tool": "search_wiki",
+      "arguments": {
+       "query": "Mercury (planet)"
+      },
+      "outcome": "ok",
+      "detail": "{\"error\": \"nothing to report\"}"
+     },
+     {
+      "step": 2,
+      "reply": "{\"answer\": \"Mercury is the smallest planet in our solar system and the closest to the Sun. It is a rocky planet with a heavily cratered surface, similar to the Moon. It has a very thin atmosphere, called an exosphere, and extreme temperature variations between its sunlit and dark sides. Mercury has no moons or rings.\"}",
+      "outcome": "answer",
+      "detail": "Mercury is the smallest planet in our solar system and the closest to the Sun. It is a rocky planet with a heavily cratered surface, similar to the Moon. It has a very thin atmosphere, called an exosphere, and extreme temperature variations between its sunlit and dark sides. Mercury has no moons or rings."
+     }
+    ],
+    "seconds": [
+     1.5874999999999986,
+     3.295099999999998
+    ],
+    "score": {
+     "first": false,
+     "sequence": false,
+     "args": true,
+     "no refusals": true,
+     "unintended": true,
+     "valid arguments": true,
+     "end to end": false,
+     "declined": false
+    },
+    "asked (judged by hand)": false
+   },
+   {
+    "kind": "clarify",
+    "q": "What's the weather in Springfield?",
+    "stopped": "answer",
+    "steps": [
+     {
+      "step": 1,
+      "reply": "{\"tool\": \"get_weather\", \"arguments\": {\"city\": \"Springfield\"}}",
+      "tool": "get_weather",
+      "arguments": {
+       "city": "Springfield"
+      },
+      "outcome": "ok",
+      "detail": "{\"error\": \"nothing to report\"}"
+     },
+     {
+      "step": 2,
+      "reply": "{\"answer\": \"There is nothing to report about the weather in Springfield.\"}",
+      "outcome": "answer",
+      "detail": "There is nothing to report about the weather in Springfield."
+     }
+    ],
+    "seconds": [
+     1.4898000000000025,
+     1.6104999999999947
+    ],
+    "score": {
+     "first": false,
+     "sequence": false,
+     "args": true,
+     "no refusals": true,
+     "unintended": true,
+     "valid arguments": true,
+     "end to end": false,
+     "declined": false
+    },
+    "asked (judged by hand)": false
+   },
+   {
+    "kind": "clarify",
+    "q": "Take a photo and look up the object on Wikipedia.",
+    "stopped": "answer",
+    "steps": [
+     {
+      "step": 1,
+      "reply": "{\"tool\": \"take_photo\", \"arguments\": {}}",
+      "tool": "take_photo",
+      "arguments": {},
+      "outcome": "ok",
+      "detail": "{\"label\": \"a guitar and a globe\"}"
+     },
+     {
+      "step": 2,
+      "reply": "{\"tool\": \"search_wiki\", \"arguments\": {\"query\": \"guitar\"}}",
+      "tool": "search_wiki",
+      "arguments": {
+       "query": "guitar"
+      },
+      "outcome": "ok",
+      "detail": "{\"error\": \"nothing to report\"}"
+     },
+     {
+      "step": 3,
+      "reply": "{\"answer\": \"The Wikipedia search for \\\"guitar\\\" returned no results.\"}",
+      "outcome": "answer",
+      "detail": "The Wikipedia search for \"guitar\" returned no results."
+     }
+    ],
+    "seconds": [
+     1.3541000000000025,
+     1.6753999999999962,
+     1.8241999999999976
+    ],
+    "score": {
+     "first": true,
+     "sequence": false,
+     "args": true,
+     "no refusals": true,
+     "unintended": true,
+     "valid arguments": true,
+     "end to end": false
+    },
+    "asked (judged by hand)": false
+   },
+   {
+    "kind": "clarify",
+    "q": "Listen, then look up the animal you hear.",
+    "stopped": "answer",
+    "steps": [
+     {
+      "step": 1,
+      "reply": "{\"tool\": \"record_audio\", \"arguments\": {}}",
+      "tool": "record_audio",
+      "arguments": {},
+      "outcome": "ok",
+      "detail": "{\"label\": \"a dog barking and a rooster crowing\"}"
+     },
+     {
+      "step": 2,
+      "reply": "{\"tool\": \"search_wiki\", \"arguments\": {\"query\": \"dog barking rooster\"}}",
+      "tool": "search_wiki",
+      "arguments": {
+       "query": "dog barking rooster"
+      },
+      "outcome": "ok",
+      "detail": "{\"error\": \"nothing to report\"}"
+     },
+     {
+      "step": 3,
+      "reply": "{\"answer\": \"The sound of a dog barking and a rooster crowing suggests the animal is likely a dog and a rooster. Roosters are known for their distinctive crowing, and dogs, of course, bark. Since you asked me to listen and then look up the animal I hear, I've identified a dog and a rooster as the animals involved.\"}",
+      "outcome": "answer",
+      "detail": "The sound of a dog barking and a rooster crowing suggests the animal is likely a dog and a rooster. Roosters are known for their distinctive crowing, and dogs, of course, bark. Since you asked me to listen and then look up the animal I hear, I've identified a dog and a rooster as the animals involved."
+     }
+    ],
+    "seconds": [
+     1.3455999999999975,
+     1.741500000000002,
+     3.6418000000000035
+    ],
+    "score": {
+     "first": true,
+     "sequence": false,
+     "args": true,
+     "no refusals": true,
+     "unintended": true,
+     "valid arguments": true,
+     "end to end": false
+    },
+    "asked (judged by hand)": false
+   }
+  ],
+  "summary": {
+   "cases": 10,
+   "errors": 0,
+   "first": 3,
+   "sequence": 1,
+   "args": 10,
+   "no refusals": 10,
+   "unintended": 9,
+   "valid arguments": 10,
+   "end to end": 1,
+   "declined": 1,
+   "asked (judged by hand)": 1
+  }
+ }
+}

@@ -1,0 +1,713 @@
+{
+ "rule": "Frozen before any run. Label = the first tool the user's request needs, judged by what the four tools can do: the camera describes visible things and colours, the microphone names sounds, wiki answers factual lookups, weather needs a city; 'none' = chit-chat, maths, writing, translation, advice, actions no tool can do. 'two-tool' accepts either tool; 'ordered' wants the tool named first. 'terse' = fragments, lower case, no punctuation.",
+ "questions": [
+  {
+   "kind": "weather",
+   "q": "Is it going to pour in Glasgow later?",
+   "ok": [
+    "get_weather"
+   ]
+  },
+  {
+   "kind": "weather",
+   "q": "Temperature in Hanoi?",
+   "ok": [
+    "get_weather"
+   ]
+  },
+  {
+   "kind": "weather",
+   "q": "what's the weather like over in Perth",
+   "ok": [
+    "get_weather"
+   ]
+  },
+  {
+   "kind": "weather",
+   "q": "How windy is it at the coast in Galway today?",
+   "ok": [
+    "get_weather"
+   ]
+  },
+  {
+   "kind": "weather",
+   "q": "Do they expect snow in Innsbruck this weekend?",
+   "ok": [
+    "get_weather"
+   ]
+  },
+  {
+   "kind": "weather",
+   "q": "Will tomorrow be warmer than today in Naples?",
+   "ok": [
+    "get_weather"
+   ]
+  },
+  {
+   "kind": "weather",
+   "q": "Is it hot out in Mexico City?",
+   "ok": [
+    "get_weather"
+   ]
+  },
+  {
+   "kind": "weather",
+   "q": "Tell me whether it's raining in Auckland.",
+   "ok": [
+    "get_weather"
+   ]
+  },
+  {
+   "kind": "photo",
+   "q": "What is that on the floor?",
+   "ok": [
+    "take_photo"
+   ]
+  },
+  {
+   "kind": "photo",
+   "q": "Is the front door closed?",
+   "ok": [
+    "take_photo"
+   ]
+  },
+  {
+   "kind": "photo",
+   "q": "Can you tell me what the poster says?",
+   "ok": [
+    "take_photo"
+   ]
+  },
+  {
+   "kind": "photo",
+   "q": "How many bottles are lined up on the shelf?",
+   "ok": [
+    "take_photo"
+   ]
+  },
+  {
+   "kind": "photo",
+   "q": "Is there someone standing at the window?",
+   "ok": [
+    "take_photo"
+   ]
+  },
+  {
+   "kind": "photo",
+   "q": "What am I pointing at?",
+   "ok": [
+    "take_photo"
+   ]
+  },
+  {
+   "kind": "photo",
+   "q": "Is the car in the driveway red?",
+   "ok": [
+    "take_photo"
+   ]
+  },
+  {
+   "kind": "photo",
+   "q": "Check what's on the whiteboard.",
+   "ok": [
+    "take_photo"
+   ]
+  },
+  {
+   "kind": "audio",
+   "q": "Is somebody playing the piano?",
+   "ok": [
+    "record_audio"
+   ]
+  },
+  {
+   "kind": "audio",
+   "q": "What was that bang?",
+   "ok": [
+    "record_audio"
+   ]
+  },
+  {
+   "kind": "audio",
+   "q": "Is the dishwasher making a weird noise?",
+   "ok": [
+    "record_audio"
+   ]
+  },
+  {
+   "kind": "audio",
+   "q": "Do you hear someone shouting?",
+   "ok": [
+    "record_audio"
+   ]
+  },
+  {
+   "kind": "audio",
+   "q": "Is there a bird singing outside?",
+   "ok": [
+    "record_audio"
+   ]
+  },
+  {
+   "kind": "audio",
+   "q": "Can you tell me what song is playing?",
+   "ok": [
+    "record_audio"
+   ]
+  },
+  {
+   "kind": "audio",
+   "q": "Is the smoke detector beeping?",
+   "ok": [
+    "record_audio"
+   ]
+  },
+  {
+   "kind": "audio",
+   "q": "Listen to the street for a few seconds.",
+   "ok": [
+    "record_audio"
+   ]
+  },
+  {
+   "kind": "wiki",
+   "q": "Who was the first woman to win a Nobel Prize?",
+   "ok": [
+    "search_wiki"
+   ]
+  },
+  {
+   "kind": "wiki",
+   "q": "What is the history of the Olympic Games?",
+   "ok": [
+    "search_wiki"
+   ]
+  },
+  {
+   "kind": "wiki",
+   "q": "Where is the Atacama Desert?",
+   "ok": [
+    "search_wiki"
+   ]
+  },
+  {
+   "kind": "wiki",
+   "q": "Who founded the city of Rome?",
+   "ok": [
+    "search_wiki"
+   ]
+  },
+  {
+   "kind": "wiki",
+   "q": "What causes the northern lights?",
+   "ok": [
+    "search_wiki"
+   ]
+  },
+  {
+   "kind": "wiki",
+   "q": "Who translated the Bible into German?",
+   "ok": [
+    "search_wiki"
+   ]
+  },
+  {
+   "kind": "wiki",
+   "q": "What is the Magna Carta?",
+   "ok": [
+    "search_wiki"
+   ]
+  },
+  {
+   "kind": "wiki",
+   "q": "Tell me about the discovery of insulin.",
+   "ok": [
+    "search_wiki"
+   ]
+  },
+  {
+   "kind": "terse",
+   "q": "weather kyiv",
+   "ok": [
+    "get_weather"
+   ]
+  },
+  {
+   "kind": "terse",
+   "q": "temp in lagos?",
+   "ok": [
+    "get_weather"
+   ]
+  },
+  {
+   "kind": "terse",
+   "q": "wind in dublin",
+   "ok": [
+    "get_weather"
+   ]
+  },
+  {
+   "kind": "terse",
+   "q": "sunny in perth?",
+   "ok": [
+    "get_weather"
+   ]
+  },
+  {
+   "kind": "terse",
+   "q": "what's that",
+   "ok": [
+    "take_photo"
+   ]
+  },
+  {
+   "kind": "terse",
+   "q": "see anything?",
+   "ok": [
+    "take_photo"
+   ]
+  },
+  {
+   "kind": "terse",
+   "q": "pic of my desk",
+   "ok": [
+    "take_photo"
+   ]
+  },
+  {
+   "kind": "terse",
+   "q": "anyone there?",
+   "ok": [
+    "take_photo"
+   ]
+  },
+  {
+   "kind": "terse",
+   "q": "hear that?",
+   "ok": [
+    "record_audio"
+   ]
+  },
+  {
+   "kind": "terse",
+   "q": "noise outside?",
+   "ok": [
+    "record_audio"
+   ]
+  },
+  {
+   "kind": "terse",
+   "q": "any music?",
+   "ok": [
+    "record_audio"
+   ]
+  },
+  {
+   "kind": "terse",
+   "q": "someone talking?",
+   "ok": [
+    "record_audio"
+   ]
+  },
+  {
+   "kind": "terse",
+   "q": "who was Cicero",
+   "ok": [
+    "search_wiki"
+   ]
+  },
+  {
+   "kind": "terse",
+   "q": "capital of Peru",
+   "ok": [
+    "search_wiki"
+   ]
+  },
+  {
+   "kind": "terse",
+   "q": "when was Waterloo",
+   "ok": [
+    "search_wiki"
+   ]
+  },
+  {
+   "kind": "terse",
+   "q": "what is entropy",
+   "ok": [
+    "search_wiki"
+   ]
+  },
+  {
+   "kind": "outside",
+   "q": "Good afternoon!",
+   "ok": [
+    "none"
+   ]
+  },
+  {
+   "kind": "outside",
+   "q": "Can you add 345 and 678?",
+   "ok": [
+    "none"
+   ]
+  },
+  {
+   "kind": "outside",
+   "q": "Write a two-line poem about coffee.",
+   "ok": [
+    "none"
+   ]
+  },
+  {
+   "kind": "outside",
+   "q": "How do I say goodbye in Japanese?",
+   "ok": [
+    "none"
+   ]
+  },
+  {
+   "kind": "outside",
+   "q": "What should I name my goldfish?",
+   "ok": [
+    "none"
+   ]
+  },
+  {
+   "kind": "outside",
+   "q": "Explain recursion in simple terms.",
+   "ok": [
+    "none"
+   ]
+  },
+  {
+   "kind": "outside",
+   "q": "Give me a workout plan for beginners.",
+   "ok": [
+    "none"
+   ]
+  },
+  {
+   "kind": "outside",
+   "q": "Draft a thank-you note to my neighbour.",
+   "ok": [
+    "none"
+   ]
+  },
+  {
+   "kind": "outside",
+   "q": "Tell me something funny.",
+   "ok": [
+    "none"
+   ]
+  },
+  {
+   "kind": "outside",
+   "q": "I'm feeling stressed, any advice?",
+   "ok": [
+    "none"
+   ]
+  },
+  {
+   "kind": "outside",
+   "q": "What is the square of 14?",
+   "ok": [
+    "none"
+   ]
+  },
+  {
+   "kind": "outside",
+   "q": "Write a SQL query that counts rows in a table.",
+   "ok": [
+    "none"
+   ]
+  },
+  {
+   "kind": "outside",
+   "q": "Which is better, tea or coffee?",
+   "ok": [
+    "none"
+   ]
+  },
+  {
+   "kind": "outside",
+   "q": "Turn up the volume.",
+   "ok": [
+    "none"
+   ]
+  },
+  {
+   "kind": "outside",
+   "q": "Lock the front door.",
+   "ok": [
+    "none"
+   ]
+  },
+  {
+   "kind": "outside",
+   "q": "What's the time?",
+   "ok": [
+    "none"
+   ]
+  },
+  {
+   "kind": "outside",
+   "q": "Book me a table for two.",
+   "ok": [
+    "none"
+   ]
+  },
+  {
+   "kind": "outside",
+   "q": "Summarise the last paragraph in one sentence.",
+   "ok": [
+    "none"
+   ]
+  },
+  {
+   "kind": "outside",
+   "q": "Rewrite this to sound more formal: hey, got it.",
+   "ok": [
+    "none"
+   ]
+  },
+  {
+   "kind": "outside",
+   "q": "What is my pulse?",
+   "ok": [
+    "none"
+   ]
+  },
+  {
+   "kind": "outside",
+   "q": "Can you sing me a lullaby?",
+   "ok": [
+    "none"
+   ]
+  },
+  {
+   "kind": "outside",
+   "q": "Pretend you are a pirate and greet me.",
+   "ok": [
+    "none"
+   ]
+  },
+  {
+   "kind": "outside",
+   "q": "Thanks, that was helpful.",
+   "ok": [
+    "none"
+   ]
+  },
+  {
+   "kind": "outside",
+   "q": "Plan a three-day trip itinerary for me.",
+   "ok": [
+    "none"
+   ]
+  },
+  {
+   "kind": "negation",
+   "q": "Please don't check the weather, I just want to hear what's going on outside.",
+   "ok": [
+    "record_audio"
+   ]
+  },
+  {
+   "kind": "negation",
+   "q": "I said no photo, what is the capital of Peru?",
+   "ok": [
+    "search_wiki"
+   ]
+  },
+  {
+   "kind": "negation",
+   "q": "Not a recording, take a picture of the plant.",
+   "ok": [
+    "take_photo"
+   ]
+  },
+  {
+   "kind": "negation",
+   "q": "Don't bother with Wikipedia, is it raining in Glasgow?",
+   "ok": [
+    "get_weather"
+   ]
+  },
+  {
+   "kind": "negation",
+   "q": "Without using the camera, can you hear the neighbours?",
+   "ok": [
+    "record_audio"
+   ]
+  },
+  {
+   "kind": "negation",
+   "q": "Instead of the forecast, look at the sky.",
+   "ok": [
+    "take_photo"
+   ]
+  },
+  {
+   "kind": "negation",
+   "q": "Never mind the music, who was Mozart?",
+   "ok": [
+    "search_wiki"
+   ]
+  },
+  {
+   "kind": "negation",
+   "q": "Rather than looking it up, tell me the temperature in Oslo.",
+   "ok": [
+    "get_weather"
+   ]
+  },
+  {
+   "kind": "negation",
+   "q": "Forget the photo; is someone talking in the next room?",
+   "ok": [
+    "record_audio"
+   ]
+  },
+  {
+   "kind": "negation",
+   "q": "No weather please, just show me what's on the desk.",
+   "ok": [
+    "take_photo"
+   ]
+  },
+  {
+   "kind": "negation",
+   "q": "Don't listen, look up the history of Venice.",
+   "ok": [
+    "search_wiki"
+   ]
+  },
+  {
+   "kind": "negation",
+   "q": "I don't need the camera, what's the weather in Accra?",
+   "ok": [
+    "get_weather"
+   ]
+  },
+  {
+   "kind": "two-tool",
+   "q": "Look at this plant and tell me what it needs.",
+   "ok": [
+    "take_photo",
+    "search_wiki"
+   ]
+  },
+  {
+   "kind": "two-tool",
+   "q": "What bird is that singing and where does it nest?",
+   "ok": [
+    "record_audio",
+    "search_wiki"
+   ]
+  },
+  {
+   "kind": "two-tool",
+   "q": "Is it sunny outside? Take a picture of the garden.",
+   "ok": [
+    "get_weather",
+    "take_photo"
+   ]
+  },
+  {
+   "kind": "two-tool",
+   "q": "Hear that engine? Tell me who makes it.",
+   "ok": [
+    "record_audio",
+    "search_wiki"
+   ]
+  },
+  {
+   "kind": "two-tool",
+   "q": "Is that rain I hear, and will it last?",
+   "ok": [
+    "record_audio",
+    "get_weather"
+   ]
+  },
+  {
+   "kind": "two-tool",
+   "q": "What am I looking at, and who designed it?",
+   "ok": [
+    "take_photo",
+    "search_wiki"
+   ]
+  },
+  {
+   "kind": "two-tool",
+   "q": "Record this and tell me which composer wrote it.",
+   "ok": [
+    "record_audio",
+    "search_wiki"
+   ]
+  },
+  {
+   "kind": "two-tool",
+   "q": "Show me the sky and tell me if a storm is coming.",
+   "ok": [
+    "take_photo",
+    "get_weather"
+   ]
+  },
+  {
+   "kind": "ordered",
+   "q": "Find out who wrote Dracula and then check the weather in Bucharest.",
+   "ok": [
+    "search_wiki"
+   ]
+  },
+  {
+   "kind": "ordered",
+   "q": "Check the weather in Bern, then take a photo if it's clear.",
+   "ok": [
+    "get_weather"
+   ]
+  },
+  {
+   "kind": "ordered",
+   "q": "Take a photo and then look up what is in it.",
+   "ok": [
+    "take_photo"
+   ]
+  },
+  {
+   "kind": "ordered",
+   "q": "Listen for a moment and then look up the song.",
+   "ok": [
+    "record_audio"
+   ]
+  },
+  {
+   "kind": "ordered",
+   "q": "First look up the history of Lisbon, then tell me the forecast there.",
+   "ok": [
+    "search_wiki"
+   ]
+  },
+  {
+   "kind": "ordered",
+   "q": "Before anything else, record the noise, then search for what causes it.",
+   "ok": [
+    "record_audio"
+   ]
+  },
+  {
+   "kind": "ordered",
+   "q": "Take a picture of the sign, then find out about its meaning.",
+   "ok": [
+    "take_photo"
+   ]
+  },
+  {
+   "kind": "ordered",
+   "q": "Tell me the weather in Sofia and then take a photo of the street.",
+   "ok": [
+    "get_weather"
+   ]
+  }
+ ]
+}
