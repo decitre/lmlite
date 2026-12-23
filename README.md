@@ -38,8 +38,8 @@ from lmlite import TextGenerator, pipeline
 detector = await pipeline("object-detection", model="detr-resnet-50")
 print(await detector("https://huggingface.co/datasets/Xenova/transformers.js-docs/resolve/main/cats.jpg", threshold=0.6))
 
-llm = await TextGenerator.create(generator_model="HuggingFaceTB/SmolLM2-360M-Instruct", backend="wasm", dtype="fp16", max_new_tokens=150)
-print(await llm.chat([{"role": "user", "content": "Explain embeddings in simple terms."}]))
+llm = await TextGenerator.create(generator_model="HuggingFaceTB/SmolLM2-360M-Instruct", backend="wasm", dtype="fp16")
+print(await llm.chat([{"role": "user", "content": "Explain embeddings in one sentence."}]))
 ```
 
 **Chrome's built-in model, Gemini Nano.** Desktop Chrome on [hardware it supports](https://developer.chrome.com/docs/ai/prompt-api) only; `create()` raises an error elsewhere. [Notebook](https://decitre.github.io/lmlite/xeus/lab/index.html?path=ch06_gemini-nano.ipynb).
