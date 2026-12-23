@@ -20,11 +20,13 @@ Package version: `0.19.0`
 
 **Browser machine learning from Python.** Share Python notebooks and small apps that run AI on the user's own device: open a link, nothing to install.
 
+lmLite brings Transformers.js, ONNX Runtime Web and the browser's built-in model to Python, with no JavaScript to write.
+
 **[Try object detection in your browser](https://decitre.github.io/lmlite/apps/voici/render/camera-objects.html)**: no installation, about 90 MB on the first visit.
 
 For developers: [xeus-python notebooks][xeus-url] (recommended) or [Pyodide][pyodide-url] · [Documentation][docs-url] · [All notebooks](https://decitre.github.io/lmlite/tutorials/index.html)
 
-No software or inference server is needed, but the first visit downloads the Python runtime and the models. Speed and what fits in memory depend on the device: see [what was observed on real ones](https://github.com/decitre/lmlite/blob/main/docs/RUNTIME.md#observed-on-real-devices). If you want the best language model on your own computer, use [Ollama](https://ollama.com) or [LM Studio](https://lmstudio.ai).
+No software or inference server is needed, but the first visit downloads the Python runtime and the models. Speed and what fits in memory depend on the device: see [what was observed on real ones](https://github.com/decitre/lmlite/blob/main/docs/RUNTIME.md#observed-on-real-devices).
 
 ## Quick start
 
