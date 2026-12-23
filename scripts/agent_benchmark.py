@@ -26,7 +26,7 @@ QWEN = {
     "dtype": "q4f16",
     "backend_fallback": False,
     "do_sample": False,
-    "max_new_tokens": 80,
+    "max_new_tokens": 400,  # an answer cut off mid-JSON would count as a refused reply
 }
 # top_k=1: as close to greedy as the Prompt API gets
 NANO = {"generator_model": "gemini-nano", "backend": "chrome-prompt-api", "temperature": 0.0, "top_k": 1}
