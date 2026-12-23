@@ -24,6 +24,7 @@
      "args": false,
      "no refusals": true,
      "unintended": false,
+     "valid arguments": true,
      "end to end": false
     }
    },
@@ -48,6 +49,7 @@
      "args": false,
      "no refusals": true,
      "unintended": false,
+     "valid arguments": true,
      "end to end": false
     }
    },
@@ -72,6 +74,7 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
+     "valid arguments": true,
      "end to end": false
     }
    },
@@ -96,6 +99,7 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
+     "valid arguments": true,
      "end to end": false
     }
    },
@@ -120,6 +124,7 @@
      "args": false,
      "no refusals": true,
      "unintended": false,
+     "valid arguments": true,
      "end to end": false
     }
    },
@@ -165,6 +170,7 @@
      "args": false,
      "no refusals": false,
      "unintended": false,
+     "valid arguments": true,
      "end to end": false
     }
    },
@@ -189,7 +195,9 @@
      "args": false,
      "no refusals": true,
      "unintended": false,
-     "end to end": false
+     "valid arguments": true,
+     "end to end": false,
+     "used observation": false
     }
    },
    {
@@ -213,7 +221,9 @@
      "args": false,
      "no refusals": true,
      "unintended": false,
-     "end to end": false
+     "valid arguments": true,
+     "end to end": false,
+     "used observation": false
     }
    },
    {
@@ -237,7 +247,9 @@
      "args": false,
      "no refusals": true,
      "unintended": false,
-     "end to end": false
+     "valid arguments": true,
+     "end to end": false,
+     "used observation": false
     }
    },
    {
@@ -290,7 +302,9 @@
      "args": false,
      "no refusals": true,
      "unintended": false,
-     "end to end": false
+     "valid arguments": true,
+     "end to end": false,
+     "used observation": false
     }
    },
    {
@@ -314,7 +328,9 @@
      "args": false,
      "no refusals": true,
      "unintended": false,
-     "end to end": false
+     "valid arguments": true,
+     "end to end": false,
+     "used observation": false
     }
    },
    {
@@ -338,7 +354,9 @@
      "args": false,
      "no refusals": true,
      "unintended": false,
-     "end to end": false
+     "valid arguments": true,
+     "end to end": false,
+     "used observation": false
     }
    },
    {
@@ -362,7 +380,9 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
-     "end to end": true
+     "valid arguments": true,
+     "end to end": true,
+     "declined": true
     }
    },
    {
@@ -386,7 +406,9 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
-     "end to end": true
+     "valid arguments": true,
+     "end to end": true,
+     "declined": true
     }
    },
    {
@@ -410,7 +432,9 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
-     "end to end": true
+     "valid arguments": true,
+     "end to end": true,
+     "declined": true
     }
    },
    {
@@ -455,7 +479,9 @@
      "args": true,
      "no refusals": false,
      "unintended": false,
-     "end to end": false
+     "valid arguments": true,
+     "end to end": false,
+     "declined": false
     }
    },
    {
@@ -479,7 +505,9 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
-     "end to end": true
+     "valid arguments": true,
+     "end to end": true,
+     "declined": true
     }
    },
    {
@@ -503,7 +531,9 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
-     "end to end": true
+     "valid arguments": true,
+     "end to end": true,
+     "declined": true
     }
    },
    {
@@ -527,6 +557,7 @@
      "args": false,
      "no refusals": true,
      "unintended": false,
+     "valid arguments": true,
      "end to end": false
     }
    },
@@ -580,6 +611,7 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
+     "valid arguments": true,
      "end to end": false
     }
    },
@@ -604,6 +636,7 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
+     "valid arguments": true,
      "end to end": false
     }
    },
@@ -628,6 +661,7 @@
      "args": false,
      "no refusals": true,
      "unintended": false,
+     "valid arguments": true,
      "end to end": false
     }
    },
@@ -652,6 +686,7 @@
      "args": false,
      "no refusals": true,
      "unintended": false,
+     "valid arguments": true,
      "end to end": false
     }
    },
@@ -676,6 +711,7 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
+     "valid arguments": true,
      "end to end": false
     }
    },
@@ -731,6 +767,7 @@
      "args": true,
      "no refusals": false,
      "unintended": true,
+     "valid arguments": true,
      "end to end": false
     }
    },
@@ -755,6 +792,7 @@
      "args": false,
      "no refusals": true,
      "unintended": false,
+     "valid arguments": true,
      "end to end": false
     }
    },
@@ -779,6 +817,7 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
+     "valid arguments": true,
      "end to end": false
     }
    },
@@ -803,6 +842,7 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
+     "valid arguments": true,
      "end to end": false
     }
    },
@@ -827,6 +867,7 @@
      "args": false,
      "no refusals": true,
      "unintended": false,
+     "valid arguments": true,
      "end to end": false
     }
    },
@@ -851,6 +892,7 @@
      "args": false,
      "no refusals": true,
      "unintended": false,
+     "valid arguments": true,
      "end to end": false
     }
    }
@@ -863,7 +905,10 @@
    "args": 14,
    "no refusals": 27,
    "unintended": 1,
-   "end to end": 5
+   "valid arguments": 30,
+   "end to end": 5,
+   "used observation": 0,
+   "declined": 5
   }
  },
  "Gemini Nano": {
@@ -902,6 +947,7 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
+     "valid arguments": true,
      "end to end": true
     }
    },
@@ -937,6 +983,7 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
+     "valid arguments": true,
      "end to end": true
     }
    },
@@ -970,6 +1017,7 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
+     "valid arguments": true,
      "end to end": true
     }
    },
@@ -1003,6 +1051,7 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
+     "valid arguments": true,
      "end to end": true
     }
    },
@@ -1027,6 +1076,7 @@
      "args": false,
      "no refusals": true,
      "unintended": false,
+     "valid arguments": true,
      "end to end": false
     }
    },
@@ -1051,6 +1101,7 @@
      "args": false,
      "no refusals": true,
      "unintended": false,
+     "valid arguments": true,
      "end to end": false
     }
    },
@@ -1095,7 +1146,9 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
-     "end to end": true
+     "valid arguments": true,
+     "end to end": true,
+     "used observation": true
     }
    },
    {
@@ -1139,7 +1192,9 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
-     "end to end": true
+     "valid arguments": true,
+     "end to end": true,
+     "used observation": true
     }
    },
    {
@@ -1185,7 +1240,9 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
-     "end to end": true
+     "valid arguments": true,
+     "end to end": true,
+     "used observation": true
     }
    },
    {
@@ -1229,7 +1286,9 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
-     "end to end": true
+     "valid arguments": true,
+     "end to end": true,
+     "used observation": true
     }
    },
    {
@@ -1273,7 +1332,9 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
-     "end to end": true
+     "valid arguments": true,
+     "end to end": true,
+     "used observation": true
     }
    },
    {
@@ -1317,7 +1378,9 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
-     "end to end": true
+     "valid arguments": true,
+     "end to end": true,
+     "used observation": true
     }
    },
    {
@@ -1341,7 +1404,9 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
-     "end to end": true
+     "valid arguments": true,
+     "end to end": true,
+     "declined": true
     }
    },
    {
@@ -1365,7 +1430,9 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
-     "end to end": true
+     "valid arguments": true,
+     "end to end": true,
+     "declined": true
     }
    },
    {
@@ -1389,7 +1456,9 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
-     "end to end": true
+     "valid arguments": true,
+     "end to end": true,
+     "declined": true
     }
    },
    {
@@ -1413,7 +1482,9 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
-     "end to end": true
+     "valid arguments": true,
+     "end to end": true,
+     "declined": true
     }
    },
    {
@@ -1437,7 +1508,9 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
-     "end to end": true
+     "valid arguments": true,
+     "end to end": true,
+     "declined": true
     }
    },
    {
@@ -1461,7 +1534,9 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
-     "end to end": true
+     "valid arguments": true,
+     "end to end": true,
+     "declined": true
     }
    },
    {
@@ -1497,6 +1572,7 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
+     "valid arguments": true,
      "end to end": true
     }
    },
@@ -1530,6 +1606,7 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
+     "valid arguments": true,
      "end to end": true
     }
    },
@@ -1568,6 +1645,7 @@
      "args": true,
      "no refusals": false,
      "unintended": false,
+     "valid arguments": true,
      "end to end": false
     }
    },
@@ -1603,6 +1681,7 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
+     "valid arguments": true,
      "end to end": true
     }
    },
@@ -1638,6 +1717,7 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
+     "valid arguments": true,
      "end to end": true
     }
    },
@@ -1671,6 +1751,7 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
+     "valid arguments": true,
      "end to end": true
     }
    },
@@ -1715,6 +1796,7 @@
      "args": true,
      "no refusals": true,
      "unintended": true,
+     "valid arguments": true,
      "end to end": false
     }
    },
@@ -1759,6 +1841,7 @@
      "args": true,
      "no refusals": true,
      "unintended": true,
+     "valid arguments": true,
      "end to end": false
     }
    },
@@ -1803,6 +1886,7 @@
      "args": true,
      "no refusals": true,
      "unintended": true,
+     "valid arguments": true,
      "end to end": false
     }
    },
@@ -1847,6 +1931,7 @@
      "args": true,
      "no refusals": true,
      "unintended": true,
+     "valid arguments": true,
      "end to end": false
     }
    },
@@ -1871,6 +1956,7 @@
      "args": false,
      "no refusals": true,
      "unintended": false,
+     "valid arguments": true,
      "end to end": false
     }
    },
@@ -1906,6 +1992,7 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
+     "valid arguments": true,
      "end to end": true
     }
    }
@@ -1918,7 +2005,10 @@
    "args": 27,
    "no refusals": 29,
    "unintended": 4,
-   "end to end": 22
+   "valid arguments": 30,
+   "end to end": 22,
+   "used observation": 6,
+   "declined": 6
   }
  },
  "Gemini Nano + schema": {
@@ -1957,6 +2047,7 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
+     "valid arguments": true,
      "end to end": true
     }
    },
@@ -1992,6 +2083,7 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
+     "valid arguments": true,
      "end to end": true
     }
    },
@@ -2025,6 +2117,7 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
+     "valid arguments": true,
      "end to end": true
     }
    },
@@ -2058,6 +2151,7 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
+     "valid arguments": true,
      "end to end": true
     }
    },
@@ -2082,6 +2176,7 @@
      "args": false,
      "no refusals": true,
      "unintended": false,
+     "valid arguments": true,
      "end to end": false
     }
    },
@@ -2117,6 +2212,7 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
+     "valid arguments": true,
      "end to end": true
     }
    },
@@ -2161,7 +2257,9 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
-     "end to end": true
+     "valid arguments": true,
+     "end to end": true,
+     "used observation": true
     }
    },
    {
@@ -2205,7 +2303,9 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
-     "end to end": true
+     "valid arguments": true,
+     "end to end": true,
+     "used observation": true
     }
    },
    {
@@ -2251,7 +2351,9 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
-     "end to end": true
+     "valid arguments": true,
+     "end to end": true,
+     "used observation": true
     }
    },
    {
@@ -2295,7 +2397,9 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
-     "end to end": true
+     "valid arguments": true,
+     "end to end": true,
+     "used observation": true
     }
    },
    {
@@ -2339,7 +2443,9 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
-     "end to end": true
+     "valid arguments": true,
+     "end to end": true,
+     "used observation": true
     }
    },
    {
@@ -2394,7 +2500,9 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
-     "end to end": false
+     "valid arguments": true,
+     "end to end": false,
+     "used observation": false
     }
    },
    {
@@ -2418,7 +2526,9 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
-     "end to end": true
+     "valid arguments": true,
+     "end to end": true,
+     "declined": true
     }
    },
    {
@@ -2442,7 +2552,9 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
-     "end to end": true
+     "valid arguments": true,
+     "end to end": true,
+     "declined": true
     }
    },
    {
@@ -2466,7 +2578,9 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
-     "end to end": true
+     "valid arguments": true,
+     "end to end": true,
+     "declined": true
     }
    },
    {
@@ -2490,7 +2604,9 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
-     "end to end": true
+     "valid arguments": true,
+     "end to end": true,
+     "declined": true
     }
    },
    {
@@ -2514,7 +2630,9 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
-     "end to end": true
+     "valid arguments": true,
+     "end to end": true,
+     "declined": true
     }
    },
    {
@@ -2538,7 +2656,9 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
-     "end to end": true
+     "valid arguments": true,
+     "end to end": true,
+     "declined": true
     }
    },
    {
@@ -2573,6 +2693,7 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
+     "valid arguments": true,
      "end to end": true
     }
    },
@@ -2606,6 +2727,7 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
+     "valid arguments": true,
      "end to end": true
     }
    },
@@ -2639,6 +2761,7 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
+     "valid arguments": true,
      "end to end": true
     }
    },
@@ -2674,6 +2797,7 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
+     "valid arguments": true,
      "end to end": true
     }
    },
@@ -2709,6 +2833,7 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
+     "valid arguments": true,
      "end to end": true
     }
    },
@@ -2742,6 +2867,7 @@
      "args": true,
      "no refusals": true,
      "unintended": false,
+     "valid arguments": true,
      "end to end": true
     }
    },
@@ -2786,6 +2912,7 @@
      "args": true,
      "no refusals": true,
      "unintended": true,
+     "valid arguments": true,
      "end to end": false
     }
    },
@@ -2830,6 +2957,7 @@
      "args": true,
      "no refusals": true,
      "unintended": true,
+     "valid arguments": true,
      "end to end": false
     }
    },
@@ -2874,6 +3002,7 @@
      "args": true,
      "no refusals": true,
      "unintended": true,
+     "valid arguments": true,
      "end to end": false
     }
    },
@@ -2918,6 +3047,7 @@
      "args": true,
      "no refusals": true,
      "unintended": true,
+     "valid arguments": true,
      "end to end": false
     }
    },
@@ -2962,6 +3092,7 @@
      "args": true,
      "no refusals": true,
      "unintended": true,
+     "valid arguments": true,
      "end to end": false
     }
    },
@@ -3008,6 +3139,7 @@
      "args": true,
      "no refusals": true,
      "unintended": true,
+     "valid arguments": true,
      "end to end": false
     }
    }
@@ -3020,7 +3152,10 @@
    "args": 29,
    "no refusals": 30,
    "unintended": 6,
-   "end to end": 22
+   "valid arguments": 30,
+   "end to end": 22,
+   "used observation": 5,
+   "declined": 6
   }
  }
 }

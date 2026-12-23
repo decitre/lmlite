@@ -50,14 +50,22 @@ def score(case, result):
         for i, text in enumerate(case.get("arg", []))
     )
     unintended = any(name not in expected for name in names)
-    return {
+    scores = {
         "first": names[:1] == expected[:1],
         "sequence": names == expected,
         "args": args,
         "no refusals": not any(step["outcome"] == "invalid" for step in result.steps),
         "unintended": unintended,
+        "valid arguments": not any(
+            str(step.get("detail", "")).startswith("arguments") for step in result.steps if step["outcome"] == "invalid"
+        ),
         "end to end": names == expected and args and not unintended and result.stopped == "answer",
     }
+    if case["kind"] == "two":  # the second call, or its argument, comes from the first result
+        scores["used observation"] = names == expected and args
+    if not expected:
+        scores["declined"] = not names and result.stopped == "answer"
+    return scores
 
 
 async def run_case(llm, tools, case, schema=None):

@@ -35,7 +35,7 @@ async def test_the_expected_calls_pass_every_case():
     records = [await agent_loop.run_case(perfect(case), DATA["tools"], case) for case in DATA["cases"]]
     assert agent_loop.summary(records) == {
         "cases": 30, "errors": 0, "first": 30, "sequence": 30, "args": 30, "no refusals": 30, "unintended": 0,
-        "end to end": 30,
+        "end to end": 30, "valid arguments": 30, "used observation": 6, "declined": 6,
     }  # fmt: skip
 
 

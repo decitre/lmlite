@@ -21,6 +21,9 @@ Each column counts cases:
 | args | each expected argument contains the expected text (in two-step cases it comes from the first result) |
 | no refusals | no reply was refused: bad JSON, unknown tool or invalid arguments |
 | unintended | a tool outside the expected ones ran |
+| valid arguments | no call was refused for arguments that break the tool's schema |
+| used observation | two-step cases: sequence and args right |
+| declined | cases that need no tool: answered without calling one |
 | end to end | sequence and args right, no unintended call, and the run ended with an answer |
 
 The answer's wording is not checked. Scores are not comparable with those on #95, which used each model's own tool format.
