@@ -3,6 +3,7 @@
 Simulated tools with fixed results, run through `ToolRunner`. Nothing touches a camera, microphone or the network.
 
 - `loop.json`: the tools and 30 multi-step cases of #95, written before any run.
+- `clarify.json`: 10 requests with a missing or ambiguous detail, approved before any run (`--set clarify`). Whether a reply asks for it is judged by reading, not by the script.
 - `first_tool.json`: 100 first-tool cases, frozen before any run (SHA-256 `f38a06aa…07f9`, posted on #95). Do not edit it or tune on it.
 
 ```bash

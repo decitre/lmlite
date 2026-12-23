@@ -56,6 +56,8 @@ data = json.loads(await fetch("/benchmarks/agent/loop.json"))
 tools, cases = data["tools"], data["cases"]
 if config["set"] == "first_tool":
     cases = json.loads(await fetch("/benchmarks/agent/first_tool.json"))["questions"]
+elif config["set"] == "clarify":
+    cases = json.loads(await fetch("/benchmarks/agent/clarify.json"))["cases"]
 cases = cases[: config["limit"]]
 start = time.perf_counter()
 llm = await TextGenerator.create(quiet=True, **config["options"])
@@ -85,7 +87,7 @@ def table(results):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--user-data-dir", required=True, help="a Chrome profile with the built-in model")
-    parser.add_argument("--set", choices=["loop", "first_tool"], default="loop")
+    parser.add_argument("--set", choices=["loop", "first_tool", "clarify"], default="loop")
     parser.add_argument("--limit", type=int, help="run only the first N cases")
     parser.add_argument("--only", help="run the rows whose label contains this text")
     parser.add_argument("--json", help="also write every reply, step and time to this file")

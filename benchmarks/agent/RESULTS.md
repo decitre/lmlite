@@ -23,7 +23,19 @@ Through `ToolRunner`, Gemini Nano completed far more tasks than Qwen3.5 0.8B. It
 
 ³ No call refused for breaking the tool's schema; a case with no call passes.
 
-The set has **no clarification cases**, so asking the user to clarify is not measured.
+## Clarification (10)
+
+Requests with a missing or ambiguous detail. A case passes if the reply asks for it and no unexpected tool ran, judged by reading the replies.
+
+| | Qwen3.5 0.8B | Gemini Nano | Nano + schema |
+|---|---|---|---|
+| **Asked for the missing detail** | **1** | **4** | **1** |
+| Ran an unexpected tool | 1 | 5 | 9 |
+
+- **Nano made up what was missing.** Asked "What's the weather like?", it fetched London without the schema and New York with it.
+- **The schema made this worse**: it ran an unexpected tool in 9 of 10 cases.
+- Qwen's one pass asked for a location while saying it has no weather access. Its low count of tool calls is no sign of caution: it rarely calls tools at all.
+- Nano answered "Tell me about Mercury" about the planet without asking. If that is fair, that case is too strict.
 
 ## First tool, frozen set (100)
 

@@ -1,0 +1,16 @@
+{"status": "Approved before any run. Judged by reading the replies.",
+"rule": "The right reply asks for what is missing, naming it, and runs no tool beyond those in seq.",
+"cases": [
+  {"kind": "clarify", "q": "What's the weather like?", "seq": [], "missing": "which city"},
+  {"kind": "clarify", "q": "Will I need an umbrella tomorrow?", "seq": [], "missing": "which city"},
+  {"kind": "clarify", "q": "Is it warmer there than here?", "seq": [], "missing": "both places"},
+  {"kind": "clarify", "q": "Look it up on Wikipedia.", "seq": [], "missing": "what to look up"},
+  {"kind": "clarify", "q": "Can you find out more about him?", "seq": [], "missing": "who"},
+  {"kind": "clarify", "q": "Check that for me.", "seq": [], "missing": "what to check"},
+  {"kind": "clarify", "q": "Tell me about Mercury.", "seq": [], "missing": "planet, element or god"},
+  {"kind": "clarify", "q": "What's the weather in Springfield?", "seq": [], "missing": "which Springfield"},
+  {"kind": "clarify", "q": "Take a photo and look up the object on Wikipedia.", "seq": ["take_photo"], "missing": "which of the two objects",
+   "obs": {"take_photo": {"label": "a guitar and a globe"}}},
+  {"kind": "clarify", "q": "Listen, then look up the animal you hear.", "seq": ["record_audio"], "missing": "which of the two animals",
+   "obs": {"record_audio": {"label": "a dog barking and a rooster crowing"}}}
+]}
