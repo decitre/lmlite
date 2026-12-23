@@ -18,42 +18,51 @@
 
 Package version: `0.19.0`
 
-**Browser machine learning from Python** — from a Python kernel in JupyterLite, run models in your browser and let them call your Python functions:
+**Browser machine learning from Python.** Share Python notebooks and small apps that run AI on the user's own device: open a link, nothing to install.
 
-- **Local inference**: language models, embeddings, vision, speech and your own ONNX models, on WebAssembly (the default) or WebGPU.
-- **Browser-managed AI**: Chrome's built-in Gemini Nano, which Chrome downloads and runs itself.
-- **Tool orchestration** (experimental): `ToolRunner` lets a model choose among the functions you register.
+**Try it:** [camera app](https://decitre.github.io/lmlite/apps/voici/render/camera-objects.html) · [xeus-python notebooks][xeus-url] (recommended) or [Pyodide][pyodide-url] · [Documentation][docs-url] · [All notebooks](https://decitre.github.io/lmlite/tutorials/index.html)
 
-**Try it, nothing to install:** [xeus-python][xeus-url] (recommended) or [Pyodide][pyodide-url]. [Documentation][docs-url] · [All notebooks](https://decitre.github.io/lmlite/tutorials/index.html). The playground is also a [Hugging Face Space](https://huggingface.co/spaces/decitre/lmlite-playground), served with the headers that let WebAssembly use several threads. It is updated by hand, so it can lag this site, and its notebook speed is not measured; start with its xeus-python kernel: on the Space the Pyodide kernel needed about a minute before Run All did anything (not tested on this site).
+No software or inference server is needed, but the first visit downloads the Python runtime and the models (about 90 MB for the camera app). Speed and what fits in memory depend on the device: see [what was observed on real ones](https://github.com/decitre/lmlite/blob/main/docs/RUNTIME.md#observed-on-real-devices). If you want the best language model on your own computer, use [Ollama](https://ollama.com) or [LM Studio](https://lmstudio.ai).
 
 ## Quick start
 
+Run these in a notebook cell of a JupyterLite kernel.
+
+**A model in the browser.** Downloaded once, then cached:
+
 ```python
-from lmlite import TextGenerator, Classifier, Embedder, pipeline
+from lmlite import TextGenerator, pipeline
 
-# Chat with a small instruction-tuned model
-llm = await TextGenerator.create(generator_model="HuggingFaceTB/SmolLM2-360M-Instruct", backend="wasm", dtype="fp16")
-print(await llm.chat([{"role": "user", "content": "Explain embeddings in simple terms."}]))
-
-# Chat with memory: keep the conversation in a list and pass it back at each turn
-history = [{"role": "user", "content": "What is Python?"}]
-history.append({"role": "assistant", "content": await llm.chat(history)})
-history.append({"role": "user", "content": "What can I use it for?"})  # "it" is Python
-print(await llm.chat(history))
-
-# Embeddings and similarity search
-embedder = await Embedder.create("all-MiniLM-L6-v2")
-docs = ["JupyterLite runs in the browser.", "Python is widely used for ML."]
-print(await embedder.similarity_search("Where does JupyterLite run?", docs))
-
-# Text classification
-classifier = await Classifier.create("distilbert-base-uncased-finetuned-sst-2-english")
-print(await classifier.classify("I love lmLite!", top_k=2))
-
-# Any Transformers.js task is an awaitable callable: here, the objects in a photo
 detector = await pipeline("object-detection", model="detr-resnet-50")
 print(await detector("https://huggingface.co/datasets/Xenova/transformers.js-docs/resolve/main/cats.jpg", threshold=0.6))
+
+llm = await TextGenerator.create(generator_model="HuggingFaceTB/SmolLM2-360M-Instruct", backend="wasm", dtype="fp16")
+print(await llm.chat([{"role": "user", "content": "Explain embeddings in simple terms."}]))
 ```
+
+**Chrome's built-in model, Gemini Nano.** Desktop Chrome on [hardware it supports](https://developer.chrome.com/docs/ai/prompt-api) only; `create()` raises an error elsewhere. [Notebook](https://decitre.github.io/lmlite/xeus/lab/index.html?path=ch06_gemini-nano.ipynb).
+
+```python
+nano = await TextGenerator.create(generator_model="gemini-nano", backend="chrome-prompt-api")
+print(await nano.chat([{"role": "user", "content": "Explain embeddings in one sentence."}]))
+```
+
+**Tool calling (experimental).** The model picks a function you registered; `ToolRunner` checks the arguments and runs it. [Notebook](https://decitre.github.io/lmlite/xeus/lab/index.html?path=ch12_tool-calling.ipynb).
+
+```python
+from lmlite import Tool, ToolRunner
+
+def get_weather(city):
+    if city not in {"Lisbon", "Oslo"}:  # check permissions in the tool, not in the model
+        raise PermissionError(f"not allowed to look up {city}")
+    return f"18 C and clear in {city}"
+
+CITY = {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]}
+runner = ToolRunner(nano, [Tool("get_weather", "The weather in a city.", get_weather, CITY)])
+print((await runner.run("What is the weather in Lisbon?")).answer)
+```
+
+Models are often wrong. In [our small benchmark](https://github.com/decitre/lmlite/blob/main/benchmarks/agent/RESULTS.md), Gemini Nano also followed instructions planted in tool results. A reply that is valid JSON is not necessarily a safe action.
 
 ## What you get
 
@@ -62,20 +71,11 @@ print(await detector("https://huggingface.co/datasets/Xenova/transformers.js-doc
 - **`OnnxModel`**: any single `.onnx` file, NumPy in and NumPy out, with caching, hosted files and a SHA-256 check.
 - **Notebook widgets**: record the microphone, take a photo with the camera, manage the model cache.
 - **Local and private**: inference runs in your browser, on WebAssembly or WebGPU, with no server and no API key. Downloaded models stay cached and can be exported as ZIP files.
-- **A headless native backend**: `pip install 'lmlite[native]'` runs the same ONNX files with onnxruntime, for fast tuning loops checked against the browser.
+- **A headless native backend**: `pip install 'lmlite[native]'` runs the same ONNX files with onnxruntime, for fast tuning loops checked against the browser. It has no chat, streaming or `pipeline()`.
 
 Extras: `images` (NumPy and Pillow), `audio` and `camera` (the widgets), `native`.
 
 > **Note:** Installing the package on a desktop does **not** run models in a browser. `pipeline()`, `OnnxModel`, `TextGenerator`, `Embedder`, `Classifier` and the widgets need a browser kernel (xeus-python or the JupyterLite Pyodide kernel) with JavaScript interoperability. The native extra covers `Embedder`, `Classifier`, greedy `TextGenerator.generate()`, `OnnxModel` and `tokenizer()`. See [docs/RUNTIME.md](https://github.com/decitre/lmlite/blob/main/docs/RUNTIME.md).
-
-## Browser-native AI and agent tools
-
-`TextGenerator` produces the text, either from an ONNX model (`backend="wasm"` or `"webgpu"`) or from Gemini Nano (`backend="chrome-prompt-api"`). `ToolRunner` wraps it in a bounded loop: it validates each tool choice and its arguments, runs your function and gives the model the result.
-
-- **[Gemini Nano](https://decitre.github.io/lmlite/xeus/lab/index.html?path=ch06_gemini-nano.ipynb)**: chat and stream. Needs Chrome on [hardware it supports](https://developer.chrome.com/docs/ai/prompt-api); Firefox and Safari have no such model.
-- **[Multimodal agent](https://decitre.github.io/lmlite/xeus/lab/index.html?path=ch23_multimodal-agent.ipynb)**: ask aloud, and a small embedder picks whether to use the camera or the microphone. It needs HTTPS, a microphone, a camera for photo questions and about 970 MB of downloads. It runs best with WebGPU; on WebAssembly a reply takes about 25 s.
-
-Agent behavior is experimental: small models are often wrong, and tool results can mislead them. Keep permission checks in your tools. Not there yet: choosing a fallback from Gemini Nano to an ONNX model ([#278](https://github.com/decitre/lmlite/issues/278)) and routing that loads a language model only when needed ([#280](https://github.com/decitre/lmlite/issues/280)).
 
 ## Notebooks
 
@@ -86,6 +86,7 @@ Agent behavior is experimental: small models are often wrong, and tool results c
   <em>Generated in the browser with SD-Turbo by the text-to-image notebook.</em>
 </p>
 
+- **[Ask aloud, with the camera and microphone](https://decitre.github.io/lmlite/xeus/lab/index.html?path=ch23_multimodal-agent.ipynb)** (experimental): a small embedder picks the camera or the microphone. About 970 MB of downloads; on WebAssembly a reply takes about 25 s.
 - **[Detect objects with the camera](https://decitre.github.io/lmlite/xeus/lab/index.html?path=ch17_camera.ipynb)**: take a photo on a laptop, tablet or phone and find the objects in it.
 - **[Speak to the notebook](https://decitre.github.io/lmlite/xeus/lab/index.html?path=ch19_microphone.ipynb)**: record your voice, transcribe it, or name the instrument you play.
 - **[Pipelines that return images](https://decitre.github.io/lmlite/xeus/lab/index.html?path=ch16_image-outputs.ipynb)**: background removal, depth estimation, segmentation and a 2x upscale.
@@ -94,7 +95,7 @@ Agent behavior is experimental: small models are often wrong, and tool results c
 
 [All the notebooks](https://decitre.github.io/lmlite/tutorials/index.html), from the first demo to a retrieval-augmented chat, are listed in the documentation.
 
-**Apps**, built with Voici: [what is in front of the camera?](https://decitre.github.io/lmlite/apps/voici/render/camera-objects.html) and [say it in English, hear it in French](https://decitre.github.io/lmlite/apps/voici/render/speak-french.html). The camera app is also a [Hugging Face Space](https://huggingface.co/spaces/decitre/lmlite-camera-objects), which sends the headers that let WebAssembly use several threads (a pilot: about 3 times faster on a 12-core Mac and on a Galaxy S20 FE), and so is the [speech app](https://huggingface.co/spaces/decitre/lmlite-speak-french) (its French voice is non-commercial, CC-BY-NC-4.0).
+**Apps**, built with Voici: [what is in front of the camera?](https://decitre.github.io/lmlite/apps/voici/render/camera-objects.html) and [say it in English, hear it in French](https://decitre.github.io/lmlite/apps/voici/render/speak-french.html). The camera app is also a [Hugging Face Space](https://huggingface.co/spaces/decitre/lmlite-camera-objects), which sends the headers that let WebAssembly use several threads (a pilot: about 3 times faster on a 12-core Mac and on a Galaxy S20 FE), and so is the [speech app](https://huggingface.co/spaces/decitre/lmlite-speak-french). The speech app's French voice is **non-commercial only** (CC-BY-NC-4.0): replace it before you reuse the app commercially. The notebooks are also a [Hugging Face Space](https://huggingface.co/spaces/decitre/lmlite-playground), updated by hand.
 
 ## Documentation
 
