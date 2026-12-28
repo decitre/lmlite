@@ -41,6 +41,8 @@ class TextGenerator(Session):
 
         return (json.dumps(schema, allow_nan=False),)
 
+    model = None  # the generator_model that loaded
+
     # --- core API ---
 
     async def generate(self, prompt: str, *, schema=None):
@@ -187,7 +189,7 @@ class TextGenerator(Session):
     # --- loading ---
 
     @classmethod
-    async def create(cls, progress_callback=None, **overrides):
+    async def create(cls, progress_callback=None, *, fallback=None, **overrides):
         """Load a generator model.
 
         Progress is shown in the notebook cell, with status messages while the model is prepared, loaded and warmed
@@ -223,16 +225,47 @@ class TextGenerator(Session):
             progress_callback: Called with a dict per loading event (``model``, ``status``, ``file``, ``loaded``,
                 ``total``); the last event has the status ``"ready"`` or ``"error"``.
             quiet: Show no progress bar and no loading messages (default ``False``), for an app that has its own.
+            fallback: What to load if the model asked for fails to load: a dict with ``generator_model``, ``backend`` and
+                any other argument to change, on top of the arguments above. By default there is none, and the failure
+                raises. An interrupt or a cancellation never switches. A model that still has to be downloaded has not
+                failed: it is downloaded (see ``capabilities()`` to decide beforehand).
 
         Returns:
-            The loaded ``TextGenerator``; call ``dispose()`` when you are done.
+            The loaded ``TextGenerator``; call ``dispose()`` when you are done. ``model`` and ``backend`` say what runs,
+            and ``backend_fallback_reason`` why it is not what was asked for.
+
+        Raises:
+            ValueError: ``fallback`` without ``generator_model`` and ``backend``.
         """
-        legacy = [name for name in ("embedding_model", "classification_model") if overrides.get(name)]
+        if fallback is not None and not (fallback.get("generator_model") and fallback.get("backend")):
+            raise ValueError("fallback needs generator_model and backend")
+        arguments = {**overrides, **(fallback or {})}
+        legacy = [name for name in ("embedding_model", "classification_model") if arguments.get(name)]
         if legacy:
             raise TypeError(
                 f"TextGenerator.create() no longer takes {', '.join(legacy)}: use Embedder.create() or Classifier.create()."
             )
-        return await super().create(progress_callback, **overrides)
+        if fallback is None:
+            llm = await super().create(progress_callback, **overrides)
+            llm.model = overrides.get("generator_model")
+            return llm
+
+        def not_final(event):  # an "error" event ends a load, and this one goes on
+            if progress_callback is not None and event["status"] != "error":
+                progress_callback(event)
+
+        try:
+            llm = await super().create(not_final, **overrides)
+            llm.model = overrides.get("generator_model")
+        except Exception as error:  # not BaseException: an interrupted download must not start another
+            asked = f"{overrides.get('generator_model')} on {overrides.get('backend', cls.DEFAULTS['backend'])}"
+            reason = f"{asked} failed to load: {error}"
+            if not arguments.get("quiet"):
+                print(f"{reason}\nLoading {fallback['generator_model']} on {fallback['backend']} instead.")
+            llm = await super().create(progress_callback, **arguments)
+            llm.model = arguments["generator_model"]
+            llm._switch_reason = reason
+        return llm
 
     # --- not about language models: the same as the functions in lmlite ---
 

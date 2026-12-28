@@ -1,7 +1,7 @@
 // lmLite JS runtime
 
 import { AudioRecorder, encodeWav, mixChannels } from './audio.js';
-import { isEmptyResult, isWebGPUFailure } from './backend.js';
+import { hasWebGPU, isEmptyResult, isWebGPUFailure } from './backend.js';
 import { clearModelCache, getCachedModels, isModelCached, loadModelToCache } from './cache.js';
 import { getHostedModelBase, hostedModelBases, routeHostedModels } from './hosted.js';
 import { getModelInfo, getModelLatestRevision, getModelTask } from './hub.js';
@@ -14,7 +14,7 @@ import { exportModelFiles, exportViaPython } from './export.js';
 import { Classification } from './classification.js';
 import { Embedding } from './embedding.js';
 import { initGenerator, initTask } from './loaders.js';
-import { PromptApiStop, initPromptApi } from './promptapi.js';
+import { PromptApiStop, initPromptApi, promptApiAvailability } from './promptapi.js';
 import { attachPromptApiHost } from './promptapihost.js';
 import { Task } from './task.js';
 import { loadTokenizer } from './tokenizer.js';
@@ -427,6 +427,15 @@ function createRuntime(config) {
 
 // --- Model info helpers ---
 
+// What this thread (a kernel's worker, or a page) can run on. Nothing is loaded or downloaded.
+async function getCapabilities() {
+  return {
+    webgpu: await hasWebGPU(),
+    wasm: typeof globalThis.WebAssembly === 'object',
+    prompt_api: await promptApiAvailability(),
+  };
+}
+
 // --- expose to Python as globalThis.lmLite (critical) ---
 
 // One namespace keeps the kernel's global scope clean.
@@ -447,6 +456,7 @@ globalThis.lmLite = {
   getHostedModelBase,
   getModelInfo,
   getModelTask,
+  getCapabilities,
   loadTokenizer,
   loadOnnxModel,
   AudioRecorder,

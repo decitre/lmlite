@@ -13,6 +13,8 @@ Generated from the docstrings. For how to use these, see the [guides](../guides/
 
 .. autofunction:: lmlite.model_task
 
+.. autofunction:: lmlite.capabilities
+
 .. autofunction:: lmlite.hosted_base
 
 .. autofunction:: lmlite.cached_models
@@ -72,6 +74,8 @@ Generated from the docstrings. For how to use these, see the [guides](../guides/
    :members:
 
 .. autoclass:: lmlite.ModelInfo
+
+.. autoclass:: lmlite.Capabilities
 
 .. autodata:: lmlite.SUPPORTED_TASKS
    :no-value:

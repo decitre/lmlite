@@ -184,6 +184,61 @@ async def cached_models():
     return _to_python_deep(await _js_function("getCachedModels")())
 
 
+@dataclass
+class Capabilities:
+    """What ``capabilities()`` found.
+
+    Attributes:
+        webgpu: The kernel has a WebGPU adapter. A software adapter counts, and a model can still fail or be slow on it.
+        wasm: The kernel has WebAssembly.
+        prompt_api: Chrome's built-in model: ``"available"``, ``"downloadable"``, ``"downloading"``, ``"unavailable"``,
+            ``"missing"`` (the browser has no Prompt API) or ``"unknown"`` (the page could not be asked).
+    """
+
+    webgpu: bool
+    wasm: bool
+    prompt_api: str
+
+
+async def capabilities():
+    """What this browser can run models on, without loading or downloading a model.
+
+    WebGPU and WebAssembly are probed where the models run, in the kernel. The Prompt API exists only on the page, so a
+    kernel in a Web Worker (JupyterLite) asks through a widget, which is removed afterwards. That needs
+    ``lmlite[audio]``; without it, or if the page does not answer in 30 s, ``prompt_api`` is ``"unknown"``.
+
+    Returns:
+        A ``Capabilities``.
+
+    Example:
+        .. code-block:: python
+
+            found = await capabilities()
+            found.prompt_api, found.webgpu
+    """
+    found = _to_python_deep(await _js_function("getCapabilities")())
+    if found["prompt_api"] == "missing":  # a kernel in a Web Worker never has it
+        found["prompt_api"] = await _page_prompt_api()
+    return Capabilities(**found)
+
+
+async def _page_prompt_api():
+    try:
+        from IPython.display import display
+
+        from .prompt_api import PromptApiHost
+    except ImportError:
+        return "unknown"
+    host = PromptApiHost()
+    try:
+        display(host)
+        return str(await host.availability())
+    except RuntimeError:
+        return "unknown"
+    finally:
+        host.abandon()
+
+
 async def model_info(model, task=None, backend="wasm", dtype=None):
     """Inspect a model's files, download size and cache status without loading or downloading it.
 

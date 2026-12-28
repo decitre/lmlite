@@ -76,6 +76,25 @@ describe('attachPromptApiHost()', () => {
     expect(replies(3).at(-1)).toEqual({ id: 3, done: true });
   });
 
+  it('reports availability without creating a session', async () => {
+    const { kernel, replies } = setup({ availability: 'downloadable' });
+    await kernel({ op: 'availability', id: 1 });
+    expect(replies(1)).toEqual([{ id: 1, result: 'downloadable' }]);
+    expect(LanguageModel.create).not.toHaveBeenCalled();
+    vi.stubGlobal('LanguageModel', undefined);
+    await kernel({ op: 'availability', id: 2 });
+    expect(replies(2)).toEqual([{ id: 2, result: 'missing' }]);
+  });
+
+  it('getCapabilities() probes WebGPU, WASM and the Prompt API', async () => {
+    setup();
+    vi.stubGlobal('navigator', { gpu: { requestAdapter: async () => ({}) } });
+    expect(await globalThis.lmLite.getCapabilities()).toEqual({ webgpu: true, wasm: true, prompt_api: 'available' });
+    vi.stubGlobal('navigator', {});
+    vi.stubGlobal('LanguageModel', { availability: async () => { throw new Error('blocked'); } });
+    expect(await globalThis.lmLite.getCapabilities()).toEqual({ webgpu: false, wasm: true, prompt_api: 'unavailable' });
+  });
+
   it('answers an error with its message', async () => {
     const { kernel, replies } = setup();
     vi.stubGlobal('LanguageModel', undefined);
