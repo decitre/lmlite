@@ -138,8 +138,8 @@ name = "lmlite"
 channels = ["conda-forge"]
 # onnxruntime >= 1.24 ships macOS wheels only for macOS 14+ arm64; osx-64 stays on 1.23.2.
 platforms = [
-    { name = "osx-arm64-macos14", platform = "osx-arm64", macos = "14.0" },
-    { name = "osx-64-macos14", platform = "osx-64", macos = "14.0" },
+    { name = "osx-arm64-macos14", subdir = "osx-arm64", macos = "14.0" },
+    { name = "osx-64-macos14", subdir = "osx-64", macos = "14.0" },
     "linux-64",
 ]
 
