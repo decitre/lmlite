@@ -41,6 +41,8 @@ class Session:
         "auto_detect_local": True,
     }
 
+    _switch_reason = None  # why create() gave up the asked-for model for the caller's fallback
+
     def __init__(self, js_instance, models=None):
         self.js = js_instance
         self._models = [m for m in (models or []) if m]
@@ -53,9 +55,10 @@ class Session:
 
     @property
     def backend_fallback_reason(self):
-        """Why WebGPU was given up for WASM, or ``None`` if it was not."""
-        reason = getattr(self.js, "fallbackReason", None)
-        return str(reason) if reason else None
+        """Why what was asked for is not what runs, or ``None``: the ``fallback`` given to ``TextGenerator.create()``
+        was loaded, or WebGPU was given up for WASM."""
+        reasons = (self._switch_reason, getattr(self.js, "fallbackReason", None))
+        return "; ".join(str(reason) for reason in reasons if reason) or None
 
     # --- lifecycle ---
 
@@ -231,7 +234,11 @@ class Session:
                 instance = PromptApiHost()
                 display(instance)
                 wanted = ("generator_model", "temperature", "top_k", "return_full_text")
-                await instance.init(report_progress, {key: config[key] for key in wanted})
+                try:
+                    await instance.init(report_progress, {key: config[key] for key in wanted})
+                except BaseException:  # failed or interrupted: the page must not go on to download the model
+                    instance.abandon()
+                    raise
             else:
                 instance = native.NativeLLM(config) if native else createRuntime(js_config)
                 await instance.init(callback)

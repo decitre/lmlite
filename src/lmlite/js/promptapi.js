@@ -52,6 +52,18 @@ function promptApiGenerator(rt) {
   }, { dispose: async () => {} });
 }
 
+// 'missing' (no such API here), else Chrome's 'unavailable', 'downloadable', 'downloading' or 'available'. It starts no download.
+async function promptApiAvailability() {
+  if (!globalThis.LanguageModel) {
+    return 'missing';
+  }
+  try {
+    return await LanguageModel.availability(ENGLISH);
+  } catch {
+    return 'unavailable';
+  }
+}
+
 async function initPromptApi(rt, report) {
   const model = rt.generatorModel;
   if (!globalThis.LanguageModel) {
@@ -76,4 +88,4 @@ async function initPromptApi(rt, report) {
   rt.generator = promptApiGenerator(rt);
 }
 
-export { ENGLISH, PromptApiStop, initPromptApi };
+export { ENGLISH, PromptApiStop, initPromptApi, promptApiAvailability };

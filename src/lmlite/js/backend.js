@@ -92,4 +92,4 @@ function isEmptyResult(output) {
   return typeof text === 'string' && !text.trim();
 }
 
-export { isEmptyResult, PACKING_OFF, limitedHeap, isWebGPUFailure, loadWithBackendFallback, firefoxGenerationReason };
+export { hasWebGPU, isEmptyResult, PACKING_OFF, limitedHeap, isWebGPUFailure, loadWithBackendFallback, firefoxGenerationReason };

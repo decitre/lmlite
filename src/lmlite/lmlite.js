@@ -1514,6 +1514,16 @@
     }, { dispose: async () => {
     } });
   }
+  async function promptApiAvailability() {
+    if (!globalThis.LanguageModel) {
+      return "missing";
+    }
+    try {
+      return await LanguageModel.availability(ENGLISH);
+    } catch {
+      return "unavailable";
+    }
+  }
   async function initPromptApi(rt, report) {
     const model = rt.generatorModel;
     if (!globalThis.LanguageModel) {
@@ -1559,6 +1569,9 @@
           send({ id, chunk });
         }
         send({ id, done: true });
+      },
+      async availability({ id }) {
+        send({ id, result: await promptApiAvailability() });
       },
       cancel: () => runtime?.cancel(),
       async dispose({ id }) {
@@ -2152,6 +2165,13 @@
   function createRuntime(config) {
     return new BrowserRuntime(config);
   }
+  async function getCapabilities() {
+    return {
+      webgpu: await hasWebGPU(),
+      wasm: typeof globalThis.WebAssembly === "object",
+      prompt_api: await promptApiAvailability()
+    };
+  }
   globalThis.lmLite = {
     BrowserRuntime,
     createRuntime,
@@ -2169,6 +2189,7 @@
     getHostedModelBase,
     getModelInfo,
     getModelTask,
+    getCapabilities,
     loadTokenizer,
     loadOnnxModel,
     AudioRecorder,

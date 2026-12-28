@@ -129,6 +129,26 @@ result = await runner.run("What is the weather in Lisbon?")
 print(result.answer)
 ```
 
+## Choosing a Backend, with a Fallback
+
+`capabilities()` says what this browser can run, without loading or downloading a model. `fallback=` names the model to load if the preferred one fails to:
+
+```python
+from lmlite import TextGenerator, capabilities
+
+found = await capabilities()  # webgpu=True, wasm=True, prompt_api="downloadable"
+other = {"generator_model": "HuggingFaceTB/SmolLM2-135M-Instruct", "backend": "wasm"}
+
+if found.prompt_api == "available":  # Chrome's model is already there: prefer it
+    llm = await TextGenerator.create(generator_model="gemini-nano", backend="chrome-prompt-api", fallback=other)
+else:  # do not make the user download it
+    llm = await TextGenerator.create(**other)
+
+print(llm.model, llm.backend, llm.backend_fallback_reason)
+```
+
+Without `fallback=`, the backend you name is the only one tried. The exception is `backend="webgpu"`, which still [falls back to WASM](../reference/parameters.md#webgpu-fallback) unless `backend_fallback=False`.
+
 ## Token Probabilities
 
 `chat_tokens(messages, alternatives=1)` and `generate_tokens(prompt, alternatives=1)` stream one record per generated token instead of text chunks:

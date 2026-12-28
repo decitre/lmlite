@@ -3,7 +3,16 @@
 
 from .classifier import Classifier
 from .embedder import Embedder
-from .models import ModelInfo, cached_models, clear_cache, hosted_base, model_info, model_task
+from .models import (
+    Capabilities,
+    ModelInfo,
+    cached_models,
+    capabilities,
+    clear_cache,
+    hosted_base,
+    model_info,
+    model_task,
+)
 from .onnx_model import OnnxModel
 from .pipeline import SUPPORTED_TASKS, Pipeline, Speech, pipeline
 from .text_generator import TextGenerator
@@ -26,6 +35,7 @@ def __getattr__(name):
 
 __all__ = [
     "AgentResult",
+    "Capabilities",
     "Classifier",
     "Embedder",
     "EmbeddingRouter",
@@ -39,6 +49,7 @@ __all__ = [
     "Tool",
     "ToolRunner",
     "cached_models",
+    "capabilities",
     "clear_cache",
     "hosted_base",
     "model_info",

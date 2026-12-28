@@ -213,3 +213,105 @@ async def test_a_schema_is_refused_on_a_backend_that_cannot_constrain():
     for stream in (llm.chat_stream, llm.generate_stream):
         with pytest.raises(ValueError, match="chrome-prompt-api"):
             stream([], schema=SCHEMA)
+
+
+PREFERRED = {"generator_model": "gemini-nano", "backend": "chrome-prompt-api"}
+OTHER = {"generator_model": "HuggingFaceTB/SmolLM2-135M-Instruct", "backend": "wasm"}
+
+
+@pytest.fixture
+def loads(monkeypatch):
+    """Session.create replaced: ``loads.errors[backend]`` is raised, anything else loads."""
+    from lmlite._session import Session
+
+    async def create(cls, progress_callback=None, **overrides):
+        seen.calls.append(overrides)
+        error = seen.errors.get(overrides["backend"])
+        if progress_callback is not None:
+            progress_callback({"status": "error" if error else "ready"})
+        if error:
+            raise error
+        return cls(type("Runtime", (), {"backend": overrides["backend"], "fallbackReason": None})())
+
+    seen = type("Loads", (), {"calls": [], "errors": {}})()
+    monkeypatch.setattr(Session, "create", classmethod(create))
+    return seen
+
+
+async def test_a_preferred_backend_that_loads_leaves_the_fallback_alone(loads):
+    llm = await TextGenerator.create(**PREFERRED, fallback=OTHER)
+    assert (llm.model, llm.backend, llm.backend_fallback_reason) == ("gemini-nano", "chrome-prompt-api", None)
+    assert len(loads.calls) == 1
+
+
+async def test_a_failed_load_switches_to_the_fallback_and_says_why(loads):
+    loads.errors["chrome-prompt-api"] = RuntimeError("no LanguageModel")
+    events = []
+    llm = await TextGenerator.create(events.append, **PREFERRED, fallback=OTHER, quiet=True, max_new_tokens=8)
+    assert (llm.model, llm.backend) == (OTHER["generator_model"], "wasm")
+    assert llm.backend_fallback_reason == "gemini-nano on chrome-prompt-api failed to load: no LanguageModel"
+    assert loads.calls[1] == {**OTHER, "quiet": True, "max_new_tokens": 8}
+    assert events == [{"status": "ready"}]  # the first attempt's "error" is not the end of the load
+
+
+async def test_without_a_fallback_or_when_interrupted_nothing_else_is_loaded(loads):
+    import asyncio
+
+    for error, fallback in (
+        (RuntimeError("failed"), None),
+        (asyncio.CancelledError(), OTHER),
+        (KeyboardInterrupt(), OTHER),
+    ):
+        loads.errors["chrome-prompt-api"], loads.calls[:] = error, []
+        with pytest.raises(type(error)):
+            await TextGenerator.create(**PREFERRED, fallback=fallback)
+        assert len(loads.calls) == 1
+
+
+async def test_a_fallback_must_name_its_model_and_backend(loads):
+    with pytest.raises(ValueError, match="generator_model and backend"):
+        await TextGenerator.create(**PREFERRED, fallback={"backend": "wasm"})
+    assert not loads.calls
+
+
+async def test_capabilities_asks_the_page_about_the_prompt_api_and_removes_the_widget(monkeypatch):
+    from lmlite import capabilities, models
+
+    async def probe():
+        return {"webgpu": True, "wasm": True, "prompt_api": "missing"}  # what a worker kernel sees
+
+    closed = []
+    monkeypatch.setattr(models, "_js_function", lambda name: probe)
+    monkeypatch.setattr("IPython.display.display", lambda widget: None)
+    monkeypatch.setattr(PromptApiHost, "close", lambda self: closed.append(self))
+
+    def answer(host):
+        fake = FakePage(host, monkeypatch)
+        fake.receive = lambda message: fake.reply(message, result="downloadable")
+        monkeypatch.setattr(host, "_post", fake.receive)
+
+    monkeypatch.setattr(PromptApiHost, "_open", answer)
+    found = await capabilities()
+    assert (found.webgpu, found.wasm, found.prompt_api) == (True, True, "downloadable") and len(closed) == 1
+
+    async def silent(self, ready_timeout=30):
+        raise RuntimeError(NO_PAGE)
+
+    monkeypatch.setattr(PromptApiHost, "availability", silent)
+    assert (await capabilities()).prompt_api == "unknown" and len(closed) == 2
+
+
+async def test_an_interrupted_init_removes_the_widget(monkeypatch):
+    import asyncio
+
+    closed = []
+
+    async def interrupted(self, *args):
+        raise asyncio.CancelledError
+
+    monkeypatch.setattr("IPython.display.display", lambda widget: None)
+    monkeypatch.setattr(PromptApiHost, "init", interrupted)
+    monkeypatch.setattr(PromptApiHost, "close", lambda self: closed.append(self))
+    with pytest.raises(asyncio.CancelledError):
+        await TextGenerator.create(**PREFERRED, quiet=True)
+    assert len(closed) == 1

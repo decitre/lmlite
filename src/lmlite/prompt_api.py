@@ -176,14 +176,27 @@ class PromptApiHost(anywidget.AnyWidget):
         finally:
             self._end(call_id)
 
-    async def init(self, on_progress, config, ready_timeout=30):
-        """Create the runtime on the page. Chrome may ask for a click (a button appears) to download the model."""
+    async def _wait_for_page(self, ready_timeout):
         try:
             await asyncio.wait_for(self._ready.wait(), ready_timeout)
         except asyncio.TimeoutError:
             raise RuntimeError(NO_PAGE) from None
+
+    async def init(self, on_progress, config, ready_timeout=30):
+        """Create the runtime on the page. Chrome may ask for a click (a button appears) to download the model."""
+        await self._wait_for_page(ready_timeout)
         call_id, queue = self._start({"op": "init", "config": config})
         await self._result(call_id, queue, on_progress)
+
+    async def availability(self, ready_timeout=30):
+        """What the page's ``LanguageModel`` says, or ``"missing"``. It starts no download."""
+        await self._wait_for_page(ready_timeout)
+        return await self._result(*self._start({"op": "availability"}))
+
+    def abandon(self):
+        """Close the channel and remove the widget, so that a button left on the page cannot start a download."""
+        self._scope.close()
+        self.close()
 
     async def _run(self, method, *args):
         call_id, queue = self._start({"op": "run", "method": method, "args": list(args)}, running=True)

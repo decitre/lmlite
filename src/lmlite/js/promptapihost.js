@@ -1,9 +1,9 @@
-import { ENGLISH } from './promptapi.js';
+import { ENGLISH, promptApiAvailability } from './promptapi.js';
 
 // The page side of backend="chrome-prompt-api" in a JupyterLite kernel. The kernel runs in a Web Worker, which has no
 // LanguageModel, so the widget runs the runtime here on the page and the kernel sends it calls as widget messages.
 //
-// Kernel to page: {op: 'init', id, config} | {op: 'run', id, method, args, stream} | {op: 'cancel'} | {op: 'dispose', id}.
+// Kernel to page: {op: 'init', id, config} | {op: 'run', id, method, args, stream} | {op: 'cancel'} | {op: 'dispose', id} | {op: 'availability', id}.
 // Page to kernel: {ready: true} once it listens, then {id, progress}, {id, chunk}, {id, result}, {id, done: true} or {id, error}.
 
 // `askClick()` resolves after a click: Chrome starts the model download only from a user gesture.
@@ -29,6 +29,9 @@ function attachPromptApiHost({ createRuntime, send, onMessage, askClick }) {
         send({ id, chunk });
       }
       send({ id, done: true });
+    },
+    async availability({ id }) {
+      send({ id, result: await promptApiAvailability() });
     },
     cancel: () => runtime?.cancel(),
     async dispose({ id }) {
