@@ -16,7 +16,7 @@
 
 # lmLite
 
-Package version: `0.19.0`
+Package version: `0.20.0`
 
 **Browser machine learning from Python.** Share Python notebooks and small apps that run AI on the user's own device: open a link, nothing to install.
 
